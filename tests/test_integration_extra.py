@@ -1,5 +1,3 @@
-"""Additional integration tests to increase coverage of scores.py and players.py."""
-
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -289,7 +287,7 @@ class TestPlayoffs:
         body = r.json()
         assert body["season"] == "2025-26"
         assert body["east"][0]["wins"] == 60
-        series_mock.assert_called_once_with(season="2025-26")
+        series_mock.assert_called_once_with("00", season="2025-26")
 
     def test_mid_season_keeps_current_season(self, client):
         rows = [make_standings_row(1, "Boston", "Celtics", "East", 15, 5)]
@@ -365,8 +363,6 @@ class TestPlayoffs:
         assert r.json()["playinActual"]["east"]["g3WinnerTeamId"] == 1009
 
     def test_playin_skips_game_without_final_pts(self, client):
-        # LeagueGameFinder leaves PTS=None until a game is finalised — the score
-        # still shows, but no winner/loser may be derived from it.
         rows = self._make_conf_rows("East", 1000) + self._make_conf_rows("West", 2000)
         lgf_rows = [["G1E", 1007, None], ["G1E", 1008, None]]
         with (
@@ -381,7 +377,6 @@ class TestPlayoffs:
         assert "g1LoserTeamId" not in east
 
     def test_playin_skips_g3_without_final_pts(self, client):
-        # G3 is still tied — g3WinnerTeamId must stay unset.
         rows = self._make_conf_rows("East", 1000) + self._make_conf_rows("West", 2000)
         lgf_rows = [
             ["G1E", 1007, 110],
@@ -399,7 +394,6 @@ class TestPlayoffs:
         assert "g3WinnerTeamId" not in r.json()["playinActual"]["east"]
 
     def test_playin_process_conf_fewer_than_4_teams(self, client):
-        # Only 8 teams per conf → play-in slice has 2 teams → process_conf returns early
         rows = [
             make_standings_row(
                 rank,
@@ -972,7 +966,6 @@ class TestInnerExceptionHandlers:
         assert r.status_code == 200
 
     def test_leaders_survives_malformed_boxscore(self, client):
-        """A boxscore missing expected keys must not crash the endpoint."""
         with (
             patch("routes.scores.get_games_list", return_value=[GAME_ID]),
             patch(
@@ -1239,7 +1232,6 @@ class TestScoreboardSeries:
             r = client.get("/api/scoreboard")
         assert r.status_code == 200
         g = r.json()["games"][0]
-        # home=LAL, away=BOS by make_live_game defaults
         assert g["series"] == {"home": 2, "away": 0}
 
     def test_wnba_scoreboard_includes_series(self, client):
@@ -1264,13 +1256,11 @@ class TestScoreboardSeries:
         assert lgf.call_args.kwargs["league_id_nullable"] == "10"
 
     def test_scoreboard_no_series_outside_playoffs(self, client):
-        # Default autouse fixture returns empty rowset -> no series data
         with self._patch_sb([make_live_game(gameStatusText="Final")]):
             r = client.get("/api/scoreboard")
         assert "series" not in r.json()["games"][0]
 
     def test_series_cache_reused(self):
-        """_get_playoff_series_cached returns the cached value on the second call."""
         from routes.scores import _get_playoff_series_cached
 
         val = ({"k": {"v": 1}}, {"k": [{"gameId": "G1"}]})
@@ -1284,11 +1274,6 @@ class TestScoreboardSeries:
         fetch_mock.assert_called_once()
 
     def test_series_infers_winner_from_pts_when_wl_missing(self):
-        """WL=None on a just-finished game -> winner inferred from higher PTS.
-
-        LeagueGameFinder lags on setting WL while scores are already in;
-        the series count must still update so the game shows in Finals.
-        """
         from routes.scores import _fetch_playoff_series_data
 
         lgf_rows = [
@@ -1303,7 +1288,6 @@ class TestScoreboardSeries:
         assert len(pair_games[key]) == 1
 
     def test_series_ignores_game_still_in_progress(self):
-        """A live game is listed with running PTS and WL=None: it must not count."""
         from routes.scores import _fetch_playoff_series_data
 
         lgf_rows = [
@@ -1318,7 +1302,6 @@ class TestScoreboardSeries:
         assert pair_wins[f"{lo}_{hi}"] == {str(lo): 0, str(hi): 0}
 
     def test_series_no_win_when_pts_tied_and_wl_missing(self):
-        """WL=None and equal PTS -> no winner inferred (entry stays 0-0)."""
         from routes.scores import _fetch_playoff_series_data
 
         lgf_rows = [
@@ -1329,11 +1312,6 @@ class TestScoreboardSeries:
             pair_wins, _ = _fetch_playoff_series_data("2025-26")
         lo, hi = sorted((TEAM_ID_LAL, TEAM_ID_BOS))
         assert pair_wins[f"{lo}_{hi}"] == {str(lo): 0, str(hi): 0}
-
-
-# Every route picks between a live TTL and the 24h "historical" one. Line
-# coverage reaches both branches, but nothing asserted which TTL was chosen, so
-# swapping them would have served day-old boxscores with a green suite.
 
 
 class TestCacheTtlSelection:
@@ -1925,3 +1903,51 @@ class TestSeasonGames:
         ):
             r = client.get("/api/season/games")
         assert r.status_code == 500
+
+
+class TestFailureNotCached:
+    def test_live_game_not_frozen_as_final_when_live_feed_fails(self, client):
+        gid = "0022500777"
+        with (
+            patch(
+                "routes.players.get_cached_live_boxscore",
+                side_effect=Exception("cdn down"),
+            ),
+            patch("routes.players.unfinished_game_ids", return_value=frozenset({gid})),
+            patch("routes.players._game_players_from_v3") as v3,
+            patch("routes.players.log_exceptions"),
+            patch("helpers.decorators.log_exceptions"),
+        ):
+            r = client.get(f"/api/games/{gid}/players")
+        assert r.status_code == 500
+        v3.assert_not_called()
+        from helpers.common import cache
+
+        assert cache.get(f"game_players_{gid}") is None
+
+    def test_playoffs_series_failure_not_cached(self, client):
+        from helpers.common import cache
+
+        lgf = MagicMock(side_effect=Exception("api down"))
+        with (
+            patch("routes.scores._fetch_standings_teams", return_value=[]),
+            patch("routes.scores.LeagueGameFinder", lgf),
+            patch("routes.scores.log_exceptions"),
+        ):
+            r = client.get("/api/playoffs")
+        assert r.status_code == 200
+        assert r.json()["seriesResults"] == {}
+        assert cache.get("00:playoffs") is None
+        assert not any(k.startswith("playoff_series_") for k in cache._cache)
+
+    def test_wnba_playoffs_series_failure_not_cached(self, client):
+        from helpers.common import cache
+
+        with (
+            patch("routes.scores._wnba_sorted_teams", return_value=[]),
+            patch("routes.scores.LeagueGameFinder", side_effect=Exception("down")),
+            patch("routes.scores.log_exceptions"),
+        ):
+            r = client.get("/api/playoffs?league=wnba")
+        assert r.status_code == 200
+        assert cache.get("10:playoffs") is None

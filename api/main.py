@@ -1,8 +1,3 @@
-"""
-NBA Stables REST API
-FastAPI backend for live NBA statistics
-"""
-
 import asyncio
 import logging
 import logging.config
@@ -115,10 +110,9 @@ if os.path.exists(static_dir):
     app.mount("/web", StaticFiles(directory=static_dir), name="web")
 
 
+# a service worker only controls its own directory, so it must be served from /
 @app.get("/sw.js")
 async def serve_service_worker():  # pragma: no cover
-    """Serve the service worker from the root — a worker's scope is its own
-    directory, so /web/sw.js could never control the app served at /."""
     sw_path = os.path.join(static_dir, "sw.js")
     if os.path.exists(sw_path):
         return FileResponse(sw_path, media_type="application/javascript")
@@ -127,7 +121,6 @@ async def serve_service_worker():  # pragma: no cover
 
 @app.get("/sitemap.xml")
 async def serve_sitemap():  # pragma: no cover
-    """Serve sitemap.xml"""
     sitemap_path = os.path.join(static_dir, "sitemap.xml")
     if os.path.exists(sitemap_path):
         return FileResponse(sitemap_path, media_type="application/xml")
@@ -147,7 +140,6 @@ if __name__ == "__main__":  # pragma: no cover
         "main:app",
         host="0.0.0.0",
         port=8000,
-        # One worker: SimpleCache is in-process, so each extra worker is a
-        # separate cache and another multiplier on stats.nba.com calls.
+        # in-process cache: every extra worker is another cache and more stats.nba.com calls
         workers=1,
     )

@@ -1,5 +1,3 @@
-"""Integration tests for the NBA Stables FastAPI application."""
-
 import json
 import os
 import tempfile
@@ -175,7 +173,6 @@ class TestInjuries:
 
 class TestScoreboard:
     def _patch_sb(self, games=None, live_raw=None):
-        """Return a context manager that mocks the scoreboard endpoint dependencies."""
         from contextlib import ExitStack
         from datetime import date
 
@@ -216,7 +213,7 @@ class TestScoreboard:
         ):
             r = client.get("/api/scoreboard?league=wnba")
         assert r.status_code == 200
-        series_mock.assert_called_once_with("10")
+        series_mock.assert_called_once_with("10", season=None)
 
     def test_series_not_fetched_without_playoff_games(self, client):
         with (
@@ -251,7 +248,6 @@ class TestScoreboard:
         assert home["leader"]["rebounds"] == 8
 
     def test_live_et_time_converted(self, client):
-        """Live scoreboard game with ET time gets converted to CET."""
         live_game = make_live_game(gameStatus=2, gameStatusText="7:00 pm ET")
         with self._patch_sb(
             [make_live_game(gameStatusText="Q2 5:30")], live_raw=[live_game]
@@ -260,7 +256,6 @@ class TestScoreboard:
         assert "CET" in r.json()["games"][0]["status"]
 
     def test_missing_line_score_fallback(self, client):
-        """Game in header but no matching line_score rows -> empty team fallback."""
         sb = {
             "game_header": [
                 [
@@ -309,7 +304,6 @@ class TestScoreboard:
         assert r2.status_code == 200
 
     def test_get_cached_scoreboard_exception_falls_back(self, client):
-        """If get_cached_scoreboard() raises, started_ids is empty and V3 data is used."""
         v3_game = make_live_game(gameStatusText="7:00 pm ET")
         sb_v3 = make_scoreboard_v3([v3_game])
         with (
@@ -323,7 +317,6 @@ class TestScoreboard:
         assert r.json()["games"][0]["status"] != ""
 
     def test_mixed_started_unstarted_games(self, client):
-        """Only started games get live data; unstarted games keep V3 data."""
         started_id = GAME_ID
         unstarted_id = "0022500001"
 
@@ -469,7 +462,6 @@ class TestBoxscores:
         mock.assert_called_once_with(1, league_id="00")
 
     def test_one_game_fails_others_succeed(self, client):
-        """A game returning None (internal error) is skipped; successful games are still returned."""
         good_id = "0022500001"
         bad_id = "0022500002"
         leaders = {
@@ -479,7 +471,7 @@ class TestBoxscores:
 
         def _fetch(game_id, leaders_data, league_id="00"):
             if game_id == bad_id:
-                return None  # fetch_single_boxscore returns None on error
+                return None
             return _BOXSCORE_RESULT
 
         with (
@@ -1023,7 +1015,6 @@ class TestSeasonAvg:
 
 
 def _mock_profile_endpoints(bio_overrides=None, career_rows=None):
-    """Returns (CPI mock, PCS mock) for patching."""
     bio_headers = [
         "DISPLAY_FIRST_LAST",
         "TEAM_ABBREVIATION",
@@ -1415,8 +1406,11 @@ class TestWnbaLeaders:
             patch("routes.scores.get_cached_live_boxscore") as mock_bs,
         ):
             mock_bs.return_value = make_wnba_live_boxscore()
-            client.get("/api/leaders?days_offset=1&league=wnba")
+            r = client.get("/api/leaders?days_offset=1&league=wnba")
         mock_bs.assert_called_with(WNBA_GAME_ID, league_id="10")
+        points = r.json()["leaders"]["points"]
+        assert points["value"] == 30
+        assert points["players"][0]["name"] == "A'ja Wilson"
 
 
 class TestWnbaStandings:
@@ -1565,7 +1559,7 @@ class TestWnbaPlayoffs:
         ):
             r = client.get("/api/playoffs?league=wnba")
         assert "seriesResults" in r.json()
-        series_mock.assert_called_once_with("10")
+        series_mock.assert_called_once_with("10", season=None)
 
 
 class TestWnbaGamePlayers:
@@ -1574,8 +1568,18 @@ class TestWnbaGamePlayers:
             "routes.players.get_cached_live_boxscore",
             return_value=make_wnba_live_boxscore(),
         ) as mock_bs:
-            client.get(f"/api/games/{WNBA_GAME_ID}/players")
+            r = client.get(f"/api/games/{WNBA_GAME_ID}/players")
         mock_bs.assert_called_once_with(WNBA_GAME_ID, league_id="10")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "Final"
+        assert body["leadChanges"] == 7
+        nyl, lva = body["teams"]
+        assert (nyl["tricode"], nyl["score"]) == ("NYL", 85)
+        assert (lva["tricode"], lva["score"]) == ("LVA", 80)
+        assert nyl["flow"]["paint"] == 38
+        assert nyl["players"][0]["name"] == "Sabrina Ionescu"
+        assert lva["players"][0]["points"] == 30
 
 
 class TestWnbaDates:

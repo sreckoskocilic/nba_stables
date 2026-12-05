@@ -59,7 +59,7 @@ class SimpleCache:
     def set(self, key: str, data: Any, ttl_seconds: int):
         with self._lock:
             expires = time.time() + ttl_seconds
-            # Re-insert so dict order tracks write recency, not first-seen order
+            # re-insert so dict order tracks write recency for eviction
             self._cache.pop(key, None)
             self._cache[key] = {"data": data, "expires": expires}
             self._evict_expired()
@@ -72,13 +72,9 @@ class SimpleCache:
         for key in expired_keys:
             self._cache.pop(key, None)
 
+    # waits at most _KEY_LOCK_WAIT, then proceeds unlocked so a hung upstream can't queue everyone
     @contextmanager
     def lock(self, key: str) -> Iterator[None]:
-        """Serialise fetch-and-set for `key`, so concurrent misses fetch once.
-
-        Waits at most _KEY_LOCK_WAIT seconds, then proceeds unlocked: a hung
-        upstream must not queue every waiter behind the holder's retries.
-        """
         stripe = self._key_locks[hash(key) % self._KEY_LOCK_STRIPES]
         acquired = stripe.acquire(timeout=self._KEY_LOCK_WAIT)
         try:

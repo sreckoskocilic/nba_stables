@@ -20,7 +20,6 @@ from helpers.stats import (
 
 router = APIRouter()
 
-# Season highs categories: (API column, output key, display label)
 SEASON_HIGH_CATEGORIES = [
     ("PTS", "points", "Points"),
     ("REB", "rebounds", "Rebounds"),
@@ -61,7 +60,6 @@ async def get_season_highs(
     season: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
     league: str = Query(default="nba"),
 ):
-    """Get season single-game highs for each statistical category"""
     league_id = "10" if league == "wnba" else "00"
     current_season = (
         get_wnba_current_season() if league_id == "10" else get_current_season()
@@ -135,7 +133,6 @@ async def get_season_doubles(
     season: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
     league: str = Query(default="nba"),
 ):
-    """Get top 30 double-double and top 20 triple-double players this season"""
     league_id = "10" if league == "wnba" else "00"
     current_season = (
         get_wnba_current_season() if league_id == "10" else get_current_season()
@@ -227,8 +224,6 @@ async def get_season_doubles(
 
 
 def _dash_totals(season: str, league_id: str, ttl: int) -> tuple[dict, list, list]:
-    """LeagueDashPlayerStats season totals, shared by doubles and season leaders:
-    (header index, regular-season rows, playoff rows)."""
     cache_key = f"raw_dash_totals_{league_id}_{season}"
     with cache.lock(cache_key):
         cached = cache.get(cache_key)
@@ -250,7 +245,6 @@ def _dash_totals(season: str, league_id: str, ttl: int) -> tuple[dict, list, lis
         return result
 
 
-# Season leaders per-game categories: (API column, output key, label, column header)
 SEASON_LEADER_CATEGORIES = [
     ("PTS", "points", "Points", "PPG"),
     ("REB", "rebounds", "Rebounds", "RPG"),
@@ -269,7 +263,6 @@ _LEADERS_MIN_FG3M_PER_GAME = 1.0
 @router.get("/api/season/leaders")
 @route_error_handler("Failed to fetch season leaders")
 async def get_season_leaders(league: str = Query(default="nba")):
-    """Regular-season per-game leaders among players with at least 70% of games played"""
     league_id = "10" if league == "wnba" else "00"
     season = get_wnba_current_season() if league_id == "10" else get_current_season()
     cache_key = f"{league_id}:season_per_game_leaders_{season}"
@@ -357,7 +350,6 @@ async def get_triple_double_games(
     season: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
     league: str = Query(default="nba"),
 ):
-    """Get individual triple-double games for a player this season"""
     league_id = "10" if league == "wnba" else "00"
     current_season = (
         get_wnba_current_season() if league_id == "10" else get_current_season()

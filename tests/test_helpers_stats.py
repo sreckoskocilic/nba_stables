@@ -1,5 +1,3 @@
-"""Unit tests for helpers/stats.py pure functions."""
-
 from datetime import date
 from datetime import datetime as real_datetime
 from typing import ClassVar
@@ -152,8 +150,7 @@ class TestFoldName:
         assert fold_name("Luka Dončić") == "luka doncic"
 
     def test_mojibake_special_c_with_caron(self):
-        # "Jokić" — ć is U+0107, encoded as UTF-8 bytes \xc4\x87,
-        # which when mis-decoded as Latin-1 becomes "Ä‡"
+        # "ć" as UTF-8 bytes mis-decoded as Latin-1
         original = "Joki\u0107"
         mojibake = original.encode("utf-8").decode("latin-1")
         assert fix_encoding(mojibake) == original
@@ -211,14 +208,12 @@ class TestGetDisplayDate:
         assert month_name.isalpha()
 
 
-# Pin datetime.now() to a fixed winter date (January 15 2026, EST active)
-# so DST cannot affect results. Winter: EST=UTC-5, CET=UTC+1 → +6h offset.
+# pinned to winter so DST can't move the +6h ET→CET offset
 
 WINTER_NOW = real_datetime(2026, 1, 15, 12, 0, 0, tzinfo=ZoneInfo("US/Eastern"))
 
 
 def _cet(time_str):
-    """Call convert_et_to_cet with datetime.now() pinned to a winter date."""
     import helpers.stats as _stats_mod
 
     with patch.object(_stats_mod, "datetime") as mock_dt:
@@ -273,7 +268,6 @@ class TestConvertETtoCET:
 
 
 def _game_row(game_id, status):
-    """Minimal game_header row: g[0]=game_id, g[2]=status."""
     row = [None] * 10
     row[0] = game_id
     row[2] = status
@@ -281,7 +275,6 @@ def _game_row(game_id, status):
 
 
 def _leader_row(game_id, team_id, player_name, pts, reb, ast, pid=7):
-    """game_leaders row at the indices stats.py reads."""
     row = [None] * 12
     row[0] = game_id
     row[1] = team_id
@@ -315,7 +308,6 @@ def _team_dict(
     to=10,
     fouls=18,
 ):
-    """Live boxscore team dict matching the structure returned by get_cached_live_boxscore."""
     return {
         "teamId": team_id,
         "teamCity": city,
@@ -351,8 +343,6 @@ def _scoreboard_mock(games_data, leaders_data=None):
 
 
 class TestTodayLiveFallback:
-    """ScoreboardV3 down: today's game list comes from the live CDN scoreboard."""
-
     def _live(self):
         from conftest import make_live_game
 
@@ -663,7 +653,6 @@ class TestFindCategoryLeaders:
         assert len(entries["ast"]) == 2
 
     def test_all_zeros_returns_empty_leaders(self):
-        """No leaders shown when all values are 0 (val != 0 guard)."""
         items = [self._item("A", 0, 0, 0), self._item("B", 0, 0, 0)]
         max_vals, entries = find_category_leaders(items, self._CATS)
         assert max_vals["pts"] == 0
@@ -675,7 +664,6 @@ class TestFindCategoryLeaders:
         assert all(v == [] for v in entries.values())
 
     def test_none_value_treated_as_zero(self):
-        """item.get(key) or 0 coerces None to 0."""
         items = [{"name": "A", "pts": None, "reb": 10, "ast": 5}]
         max_vals, entries = find_category_leaders(items, self._CATS)
         assert max_vals["pts"] == 0
@@ -798,7 +786,6 @@ class TestPlayerSideCaches:
                 (rows[0], "alpha one"),
                 (rows[1], "beta two"),
             ]
-        # second call is served from the 12h cache, not refetched
         fetch.assert_called_once()
 
     def test_side_caches_are_keyed_per_league(self):

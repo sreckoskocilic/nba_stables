@@ -28,7 +28,6 @@ _NBA_HEADERS = {
 @router.get("/api/trades")
 @route_error_handler("Failed to fetch trades")
 async def get_trades():
-    """Get NBA player movement transactions with resolved team and player names"""
     cached = cache.get("trades")
     if cached is not None:
         return cached

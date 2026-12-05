@@ -17,7 +17,6 @@ CBS_INJURIES_FILE = os.path.join(
 @router.get("/api/injuries")
 @route_error_handler("Failed to fetch injuries")
 async def get_injuries():
-    """Get NBA injury report from CBS Sports"""
     cached = cache.get("injuries")
     if cached is not None:
         return cached

@@ -1,6 +1,3 @@
-"""Integration tests for /api/season/highs, /api/season/doubles, and
-/api/season/triple-double-games/{player_id}."""
-
 from unittest.mock import MagicMock, patch
 
 import pytest

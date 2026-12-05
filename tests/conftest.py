@@ -1,5 +1,6 @@
 import logging
 import os
+import socket
 import sys
 from unittest.mock import MagicMock, patch
 
@@ -7,19 +8,46 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
-# Suppress noisy error logs from intentional exception tests
 logging.getLogger("helpers.logger").setLevel(logging.CRITICAL)
+
+
+_LOCAL_HOSTS = ("127.0.0.1", "::1", "localhost", "testserver")
+
+
+@pytest.fixture(autouse=True)
+def _no_network():
+    attempts = []
+    real_connect = socket.socket.connect
+    real_getaddrinfo = socket.getaddrinfo
+
+    def connect(sock, address, *args, **kwargs):
+        if isinstance(address, tuple) and address[0] not in _LOCAL_HOSTS:
+            attempts.append(address[0])
+            raise OSError(f"network blocked in tests: {address[0]}")
+        return real_connect(sock, address, *args, **kwargs)
+
+    def getaddrinfo(host, *args, **kwargs):
+        if host not in _LOCAL_HOSTS:
+            attempts.append(host)
+            raise OSError(f"network blocked in tests: {host}")
+        return real_getaddrinfo(host, *args, **kwargs)
+
+    def curl_get(url, *args, **kwargs):
+        attempts.append(url)
+        raise OSError(f"network blocked in tests: {url}")
+
+    with (
+        patch.object(socket.socket, "connect", connect),
+        patch.object(socket, "getaddrinfo", getaddrinfo),
+        patch("curl_cffi.requests.get", curl_get),
+    ):
+        yield
+    if attempts:
+        pytest.fail(f"test tried to reach the network: {sorted(set(attempts))}")
 
 
 @pytest.fixture(autouse=True)
 def _patch_lgf_playoffs():
-    """Block real LeagueGameFinder calls in every test.
-
-    `_fetch_playoff_series_data` is invoked indirectly from /api/scoreboard and
-    /api/playoffs via the cached series helper; without this patch each affected
-    test would hit the live NBA API. Tests that need specific behaviour override
-    this with their own patch.
-    """
     m = MagicMock()
     m.return_value.get_dict.return_value = {
         "resultSets": [
@@ -50,9 +78,10 @@ def _no_career_highs_lookup():
 
 @pytest.fixture(autouse=True)
 def _no_live_unfinished_lookup():
-    """Series/play-in code asks the live CDN which games are still running; keep
-    that off the network unless a test overrides it."""
-    with patch("routes.scores.unfinished_game_ids", return_value=frozenset()):
+    with (
+        patch("routes.scores.unfinished_game_ids", return_value=frozenset()),
+        patch("routes.players.unfinished_game_ids", return_value=frozenset()),
+    ):
         yield
 
 
@@ -67,12 +96,6 @@ def _no_scoreboard_box_refresh():
 
 @pytest.fixture(autouse=True)
 def _clear_cache():
-    """Guarantee cache isolation between tests.
-
-    `helpers.common.cache` is a process-global SimpleCache singleton; without a
-    reset, state leaks across tests and creates order-dependent failures. Clear
-    before and after each test. Does not touch the stats.py players cache.
-    """
     from helpers.common import cache
 
     cache.clear()
@@ -82,7 +105,6 @@ def _clear_cache():
 
 @pytest.fixture(autouse=True)
 def _clear_players_cache():
-    """Isolate the stats.py player caches between tests."""
     import helpers.stats as hs
 
     def _reset():
@@ -108,8 +130,6 @@ FAKE_PLAYERS = [
 
 
 def make_cap_row(person_id, name, roster_status=1, to_year="2026"):
-    """A CommonAllPlayers row: 16 columns, PERSON_ID 0, DISPLAY_LAST_COMMA_FIRST 1,
-    ROSTERSTATUS 3, TO_YEAR 5."""
     row = [None] * 16
     row[0] = person_id
     row[1] = name
@@ -120,13 +140,6 @@ def make_cap_row(person_id, name, roster_status=1, to_year="2026"):
 
 @pytest.fixture(autouse=True, scope="session")
 def _block_player_fetch():
-    """Keep the lifespan's player warm-up off the network.
-
-    main.lifespan calls load_players_file() on every TestClient(app) entry, so
-    without this the suite issues real CommonAllPlayers requests. Session scope
-    so it is in place before the module-scoped `client` fixtures. Tests that
-    exercise _fetch_players override it with their own patch.
-    """
     import helpers.stats as hs
 
     mock_cap = MagicMock()
@@ -158,7 +171,6 @@ GAME_LOGS_HEADERS = [
 
 
 def make_game_log_row(**kw):
-    """PlayerGameLogs row as a header-keyed dict; pass to make_game_logs."""
     row = {
         "GAME_ID": GAME_ID,
         "GAME_DATE": "2026-02-27T00:00:00",
@@ -182,7 +194,6 @@ def make_game_log_row(**kw):
 
 
 def make_game_logs(rows=()):
-    """Mock PlayerGameLogs endpoint holding the given make_game_log_row rows."""
     m = MagicMock()
     m.player_game_logs.get_dict.return_value = {
         "headers": GAME_LOGS_HEADERS,
@@ -348,11 +359,6 @@ def make_live_boxscore(game_id=GAME_ID, status="Final"):
 
 
 def make_scoreboard_v3(games=None):
-    """Build cached ScoreboardV3 rows from a list of live game dicts.
-
-    Translates make_live_game()-style dicts into the V3 data format
-    so tests can mock get_scoreboard_v3_by_date with familiar data.
-    """
     if games is None:
         games = []
 
@@ -473,7 +479,6 @@ def make_standings_row(rank, city, name, conf, wins, losses, team_id=1610612738)
     return row
 
 
-# WNBA standings use different column indices (_WS_* in scores.py)
 def make_wnba_standings_row(rank, city, name, conf, wins, losses, team_id=1611661313):
     row = [None] * 92
     row[2] = team_id
@@ -563,7 +568,6 @@ WNBA_LVA = (WNBA_TEAM_ID_LVA, "Las Vegas", "Aces", "LVA")
 
 
 def make_v3_boxscore(game_id=WNBA_GAME_ID):
-    """Cached BoxScoreTraditionalV3 player stats: NYL home, LVA away."""
     return {
         "headers": V3_PLAYER_STATS_HEADERS,
         "data": [
@@ -613,6 +617,15 @@ def make_wnba_live_boxscore(game_id=WNBA_GAME_ID, status="Final"):
                     "blocks": 4,
                     "turnovers": 12,
                     "foulsPersonal": 18,
+                    "pointsInThePaint": 38,
+                    "pointsSecondChance": 10,
+                    "pointsFastBreak": 8,
+                    "pointsFromTurnovers": 14,
+                    "benchPoints": 20,
+                    "biggestLead": 12,
+                    "biggestScoringRun": 9,
+                    "leadChanges": 7,
+                    "timesTied": 5,
                 },
                 "players": [
                     {
@@ -649,6 +662,15 @@ def make_wnba_live_boxscore(game_id=WNBA_GAME_ID, status="Final"):
                     "blocks": 3,
                     "turnovers": 14,
                     "foulsPersonal": 20,
+                    "pointsInThePaint": 34,
+                    "pointsSecondChance": 10,
+                    "pointsFastBreak": 8,
+                    "pointsFromTurnovers": 14,
+                    "benchPoints": 20,
+                    "biggestLead": 4,
+                    "biggestScoringRun": 9,
+                    "leadChanges": 7,
+                    "timesTied": 5,
                 },
                 "players": [
                     {

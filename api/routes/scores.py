@@ -86,18 +86,16 @@ router = APIRouter()
 _EMPTY_LEADER = {"playerId": None, "name": "", "points": 0, "rebounds": 0, "assists": 0}
 
 
-# Series counts only change after a playoff game ends; cache longer than scoreboard.
 _PLAYOFF_SERIES_TTL = 300
 _BOX_REFRESH_TIMEOUT = 5
 
-# Third digit of a game ID is the game type, the same for NBA and WNBA (004…, 104…).
+# third digit of a game ID is the game type, for NBA and WNBA alike (004…, 104…)
 _PLAYOFF_GAME_TYPE = "4"
-# Game-ID types whose W-L record means something: regular season, play-in
+# regular season, play-in
 _RECORD_GAME_TYPES = ("2", "5")
-# Below this many games per team the bracket shows last season's playoffs instead.
 _EARLY_SEASON_GAMES = 20
 
-# Per league: NBA and WNBA share tricodes (MIN, IND, PHX, ...). WNBA IDs start 1611661.
+# NBA and WNBA share tricodes (MIN, IND, PHX…), so the lookup is per league
 _TRICODE_TO_TEAM_ID = {
     "00": {tri: tid for tid, (tri, _) in TEAMS.items() if tid < 1611661000},
     "10": {tri: tid for tid, (tri, _) in TEAMS.items() if tid >= 1611661000},
@@ -105,14 +103,12 @@ _TRICODE_TO_TEAM_ID = {
 
 
 def _sort_by_rank(teams: list) -> list:
-    """Sort teams by rank, placing unranked teams at the end."""
     return sorted(teams, key=lambda x: x.get("rank") or 99)
 
 
 @router.get("/api/dates")
 @route_error_handler("Failed to fetch date labels")
 async def get_date_labels(league: str = "nba"):
-    """Return display dates and game availability for day offsets 0-7"""
     league_id = "10" if league == "wnba" else "00"
     today_str = _today_et().isoformat()
     cache_key = f"dates_{league_id}_{today_str}"
@@ -144,7 +140,6 @@ async def get_boxscores(
     days_offset: int = Query(default=1, ge=DAYS_OFFSET_MIN, le=DAYS_OFFSET_MAX),
     league: str = Query(default="nba"),
 ):
-    """Get detailed box scores for games"""
     league_id = "10" if league == "wnba" else "00"
     cache_key = f"{league_id}:boxscores_{_today_et().isoformat()}_{days_offset}"
     cached = cache.get(cache_key)
@@ -221,11 +216,8 @@ async def get_scoreboard(league: str = Query(default="nba")):
                 for g in games
             ]
         if any(g["gameId"][2:3] == _PLAYOFF_GAME_TYPE for g in games):
-            try:
-                series_wins, _ = _get_playoff_series_cached(league_id)
-                _attach_series_to_games(games, series_wins, league_id)
-            except Exception as ex:  # pragma: no cover
-                log_exceptions(ex, "scoreboard_series_attach")
+            series_wins, _, _ = _playoff_series_or_empty(league_id)
+            _attach_series_to_games(games, series_wins, league_id)
         return {"games": games, "date": display_date}, True
 
     result, complete = await asyncio.to_thread(_sync)
@@ -235,7 +227,6 @@ async def get_scoreboard(league: str = Query(default="nba")):
 
 
 def _live_leader(ld: dict) -> dict:
-    """Build a scoreboard leader dict from a live-API leaders entry."""
     return {
         "playerId": ld.get("personId") or None,
         "name": fix_encoding(ld["name"]) if ld["name"] else "",
@@ -246,7 +237,6 @@ def _live_leader(ld: dict) -> dict:
 
 
 def _record(game_id: str, wins, losses) -> str:
-    """Season W-L; blank for preseason and playoff games."""
     if game_id[2:3] not in _RECORD_GAME_TYPES or wins is None or losses is None:
         return ""
     return f"{wins}-{losses}"
@@ -360,7 +350,6 @@ def _scoreboard_from_live(raw_games) -> list[dict]:
 
 
 def _build_team(row, team_id, game_id, leaders_by) -> dict:
-    """Build a team dict for the scoreboard from a V3 line_score row."""
     ld = leaders_by.get((game_id, team_id))
     if ld:
         leader = {
@@ -390,7 +379,6 @@ def _build_team(row, team_id, game_id, leaders_by) -> dict:
 
 
 def _scoreboard_from_v3(sb) -> list[dict]:
-    """Build scoreboard game list from ScoreboardV3 (scheduled / pre-game)."""
     teams_by_game: dict[str, dict[str, tuple]] = {}
     for row in sb["line_score"]:
         gid = row[LS_GAME_ID]
@@ -434,7 +422,6 @@ async def get_daily_leaders(
     days_offset: int = Query(default=1, ge=DAYS_OFFSET_MIN, le=DAYS_OFFSET_MAX),
     league: str = Query(default="nba"),
 ):
-    """Get daily leaders across statistical categories"""
     league_id = "10" if league == "wnba" else "00"
     cache_key = f"{league_id}:leaders_{_today_et().isoformat()}_{days_offset}"
     cached = cache.get(cache_key)
@@ -514,7 +501,6 @@ async def get_daily_leaders(
 
 
 def _fetch_standings_teams(season: str | None = None) -> list:
-    """Return raw standings team rows, cached to avoid duplicate LeagueStandings calls."""
     season = season or get_current_season()
     cache_key = f"raw_standings_{season}"
     with cache.lock(cache_key):
@@ -530,7 +516,6 @@ def _fetch_standings_teams(season: str | None = None) -> list:
 
 
 def _parse_team_row(team) -> dict:
-    """Extract common fields from a raw LeagueStandings row."""
     win_pct = team[ST_WIN_PCT] if team[ST_WIN_PCT] is not None else 0
     team_info = TEAMS.get(team[ST_TEAM_ID])
     return {
@@ -608,7 +593,6 @@ def _parse_wnba_team_row(team) -> dict:
 
 
 def _wnba_sorted_teams() -> list:
-    """Return WNBA standings rows parsed and sorted by rank, then winPct, wins."""
     teams = _fetch_wnba_standings_teams()
     return sorted(
         [_parse_wnba_team_row(t) for t in teams],
@@ -619,7 +603,6 @@ def _wnba_sorted_teams() -> list:
 @router.get("/api/standings")
 @route_error_handler("Failed to fetch standings")
 async def get_standings(league: str = Query(default="nba")):
-    """Get current standings by conference"""
     league_id = "10" if league == "wnba" else "00"
     cache_key = f"{league_id}:standings"
     cached = cache.get(cache_key)
@@ -658,7 +641,7 @@ async def get_standings(league: str = Query(default="nba")):
     return result
 
 
-# Regular season, playoffs, play-in; skips preseason (1), All-Star (3), Cup final (6).
+# regular season, playoffs, play-in; not preseason (1), All-Star (3), Cup final (6)
 _SEASON_GAME_TYPES = ("2", "4", "5")
 
 
@@ -735,14 +718,6 @@ async def get_team_games(
 
 
 def _fetch_playin_data(east_playin: list, west_playin: list, season: str) -> dict:
-    """Derive play-in results from completed play-in games via LeagueGameFinder.
-
-    Returns playinActual dict with east/west keys, each containing:
-    - seed7TeamId: winner of the 7v8 game (once G1 is complete)
-    - seed8TeamId: winner of G3 (once all 3 games are complete)
-    - gameScores: {"<id1>_<id2>": {"<id1>": pts, "<id2>": pts}, ...}
-    Falls back to empty dicts on any error or before play-in starts.
-    """
     result: dict = {"east": {"gameScores": {}}, "west": {"gameScores": {}}}
 
     if not east_playin or not west_playin:
@@ -756,12 +731,8 @@ def _fetch_playin_data(east_playin: list, west_playin: list, season: str) -> dic
             if gid not in unfinished
         }
 
+        # PTS is None while a game is unfinished, and a tie has no result
         def decisive_winner_loser(team_pts: dict):
-            """Winner/loser ids, or (None, None) when PTS aren't decisive yet.
-
-            LeagueGameFinder serves PTS=None while a game is unfinished, and a tie
-            means no result — comparing either would raise.
-            """
             pts = list(team_pts.values())
             if (
                 len(pts) != 2
@@ -825,7 +796,6 @@ def _fetch_playin_data(east_playin: list, west_playin: list, season: str) -> dic
 
 
 def _playin_games(season: str) -> dict:
-    """{game_id: {team_id: pts}} for the season's play-in games."""
     cache_key = f"playin_games_{season}"
     with cache.lock(cache_key):
         cached = cache.get(cache_key)
@@ -851,13 +821,7 @@ def _playin_games(season: str) -> dict:
 def _get_playoff_series_cached(
     league_id: str = "00", season: str | None = None
 ) -> tuple[dict, dict]:
-    """Cached wrapper around _fetch_playoff_series_data for the current season.
-
-    Returns (pair_wins, pair_games). Series counts only update when a playoff
-    game ends, so we cache longer than the scoreboard.
-    """
-    # LeagueGameFinder wants the WNBA season as a bare year ("2026");
-    # "2026-27" silently returns zero rows.
+    # LeagueGameFinder wants the WNBA season as a bare year; "2026-27" returns zero rows
     season = season or (
         get_wnba_current_season()[:4] if league_id == "10" else get_current_season()
     )
@@ -872,17 +836,21 @@ def _get_playoff_series_cached(
         return result
 
 
+def _playoff_series_or_empty(
+    league_id: str = "00", season: str | None = None
+) -> tuple[dict, dict, bool]:
+    try:
+        return *_get_playoff_series_cached(league_id, season=season), True
+    except Exception as ex:
+        log_exceptions(ex, f"playoff_series_fetch league={league_id}")
+        return {}, {}, False
+
+
 def _attach_series_to_games(
     games: list[dict],
     series_data: dict,
     league_id: str = "00",
 ) -> None:
-    """Mutate scoreboard `games` to include a `series` field on playoff games.
-
-    `series` shape: {"home": <home_wins>, "away": <away_wins>}.
-    Non-playoff games and games whose team pair is not in series_data are
-    left untouched.
-    """
     if not series_data:
         return
     tricode_to_id = _TRICODE_TO_TEAM_ID[league_id]
@@ -910,88 +878,71 @@ def _fetch_playoff_series_data(
     league_id: str = "00",
     unfinished: frozenset = frozenset(),
 ) -> tuple[dict, dict]:
-    """Return playoff series win counts and per-game details.
+    data = call_stats(
+        LeagueGameFinder,
+        season_nullable=season,
+        season_type_nullable="Playoffs",
+        league_id_nullable=league_id,
+    ).get_dict()["resultSets"][0]
+    headers = data["headers"]
+    gid_idx = headers.index("GAME_ID")
+    tid_idx = headers.index("TEAM_ID")
+    wl_idx = headers.index("WL")
+    pts_idx = headers.index("PTS")
+    date_idx = headers.index("GAME_DATE")
+    matchup_idx = headers.index("MATCHUP")
 
-    Returns (pair_wins, pair_games) where both are keyed by sorted team-ID
-    pair "<lower_id>_<higher_id>".
-    pair_wins: {"<id1>": wins, "<id2>": wins}
-    pair_games: [{"gameId", "date", "teams": {tid: {"pts", "wl", "matchup"}}}]
-    Falls back to ({}, {}) on any error or before playoffs start.
-    """
-    try:
-        data = LeagueGameFinder(
-            season_nullable=season,
-            season_type_nullable="Playoffs",
-            league_id_nullable=league_id,
-            proxy=STATS_PROXY,
-            timeout=STATS_TIMEOUT,
-        ).get_dict()["resultSets"][0]
-        headers = data["headers"]
-        gid_idx = headers.index("GAME_ID")
-        tid_idx = headers.index("TEAM_ID")
-        wl_idx = headers.index("WL")
-        pts_idx = headers.index("PTS")
-        date_idx = headers.index("GAME_DATE")
-        matchup_idx = headers.index("MATCHUP")
+    game_teams: dict = {}
+    for row in data["rowSet"]:
+        gid = row[gid_idx]
+        game_teams.setdefault(gid, set()).add(row[tid_idx])
 
-        game_teams: dict = {}
-        for row in data["rowSet"]:
-            gid = row[gid_idx]
-            game_teams.setdefault(gid, set()).add(row[tid_idx])
+    game_rows: dict = {}
+    for row in data["rowSet"]:
+        gid = row[gid_idx]
+        game_rows.setdefault(gid, []).append(row)
 
-        game_rows: dict = {}
-        for row in data["rowSet"]:
-            gid = row[gid_idx]
-            game_rows.setdefault(gid, []).append(row)
+    pair_wins: dict = {}
+    pair_games: dict = {}
 
-        pair_wins: dict = {}
-        pair_games: dict = {}
+    for gid, rows in game_rows.items():
+        teams = game_teams.get(gid, set())
+        if len(teams) != 2:
+            continue
+        pair = tuple(sorted(teams))
+        key = f"{pair[0]}_{pair[1]}"
+        entry = pair_wins.setdefault(
+            key,
+            {str(pair[0]): 0, str(pair[1]): 0},
+        )
 
-        for gid, rows in game_rows.items():
-            teams = game_teams.get(gid, set())
-            if len(teams) != 2:
-                continue
-            pair = tuple(sorted(teams))
-            key = f"{pair[0]}_{pair[1]}"
-            entry = pair_wins.setdefault(
-                key,
-                {str(pair[0]): 0, str(pair[1]): 0},
-            )
+        # WL lags behind final PTS, but an in-progress game also has no WL
+        winner_tid = next((r[tid_idx] for r in rows if r[wl_idx] == "W"), None)
+        if winner_tid is None and len(rows) == 2 and gid not in unfinished:
+            a, b = rows
+            pa, pb = a[pts_idx], b[pts_idx]
+            if (
+                isinstance(pa, (int, float))
+                and isinstance(pb, (int, float))
+                and pa != pb
+            ):
+                winner_tid = a[tid_idx] if pa > pb else b[tid_idx]
+        if winner_tid is not None:
+            entry[str(winner_tid)] = entry.get(str(winner_tid), 0) + 1
 
-            # Prefer WL, fall back to higher PTS. LeagueGameFinder lags on
-            # setting WL for a just-finished game while scores are already in;
-            # a game still in progress also has no WL, so it must not count.
-            winner_tid = next((r[tid_idx] for r in rows if r[wl_idx] == "W"), None)
-            if winner_tid is None and len(rows) == 2 and gid not in unfinished:
-                a, b = rows
-                pa, pb = a[pts_idx], b[pts_idx]
-                if (
-                    isinstance(pa, (int, float))
-                    and isinstance(pb, (int, float))
-                    and pa != pb
-                ):
-                    winner_tid = a[tid_idx] if pa > pb else b[tid_idx]
-            if winner_tid is not None:
-                entry[str(winner_tid)] = entry.get(str(winner_tid), 0) + 1
+        game_detail: dict = {"gameId": gid, "date": rows[0][date_idx], "teams": {}}
+        for r in rows:
+            game_detail["teams"][r[tid_idx]] = {
+                "pts": r[pts_idx],
+                "wl": r[wl_idx],
+                "matchup": r[matchup_idx],
+            }
+        pair_games.setdefault(key, []).append(game_detail)
 
-            game_detail: dict = {"gameId": gid, "date": rows[0][date_idx], "teams": {}}
-            for r in rows:
-                game_detail["teams"][r[tid_idx]] = {
-                    "pts": r[pts_idx],
-                    "wl": r[wl_idx],
-                    "matchup": r[matchup_idx],
-                }
-            pair_games.setdefault(key, []).append(game_detail)
+    for games in pair_games.values():
+        games.sort(key=lambda g: g["date"])
 
-        for games in pair_games.values():
-            games.sort(key=lambda g: g["date"])
-
-        return pair_wins, pair_games
-    except Exception as ex:
-        log_exceptions(ex, f"playoff_series_fetch season={season}")
-        return {}, {}
-    finally:
-        _reset_nba_stats_http_session()
+    return pair_wins, pair_games
 
 
 def _build_finals_data(
@@ -1000,11 +951,6 @@ def _build_finals_data(
     pair_wins: dict,
     pair_games: dict,
 ) -> dict:
-    """Build Finals section from playoff series data.
-
-    Identifies the cross-conference pair (Finals) or conference champions
-    if the Finals haven't started yet.
-    """
     east_ids = {t["teamId"] for t in east}
     west_ids = {t["teamId"] for t in west}
     teams_by_id = {t["teamId"]: t for t in east + west}
@@ -1097,7 +1043,6 @@ def _previous_season(season: str) -> str:
 @router.get("/api/playoffs")
 @route_error_handler("Failed to fetch playoff picture")
 async def get_playoff_picture(league: str = Query(default="nba")):
-    """Get current playoff picture"""
     league_id = "10" if league == "wnba" else "00"
     cache_key = f"{league_id}:playoffs"
     cached = cache.get(cache_key)
@@ -1107,8 +1052,8 @@ async def get_playoff_picture(league: str = Query(default="nba")):
     def _sync():
         if league_id == "10":
             all_teams = _wnba_sorted_teams()
-            series_results, _ = _get_playoff_series_cached("10")
-            return {"all": all_teams, "seriesResults": series_results}
+            series_results, _, complete = _playoff_series_or_empty("10")
+            return {"all": all_teams, "seriesResults": series_results}, complete
 
         season = get_current_season()
         teams = _fetch_standings_teams(season)
@@ -1130,7 +1075,7 @@ async def get_playoff_picture(league: str = Query(default="nba")):
         east_sorted = _sort_by_rank(east)
         west_sorted = _sort_by_rank(west)
         playin_actual = _fetch_playin_data(east_sorted[6:10], west_sorted[6:10], season)
-        series_results, series_games = _get_playoff_series_cached(season=season)
+        series_results, series_games, complete = _playoff_series_or_empty(season=season)
 
         finals = _build_finals_data(
             east_sorted,
@@ -1146,8 +1091,9 @@ async def get_playoff_picture(league: str = Query(default="nba")):
             "playinActual": playin_actual,
             "seriesResults": series_results,
             "finals": finals,
-        }
+        }, complete
 
-    result = await asyncio.to_thread(_sync)
-    cache.set(cache_key, result, CACHE_TTL["playoffs"])
+    result, complete = await asyncio.to_thread(_sync)
+    if complete:
+        cache.set(cache_key, result, CACHE_TTL["playoffs"])
     return result

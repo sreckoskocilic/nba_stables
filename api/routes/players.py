@@ -29,14 +29,13 @@ from helpers.stats import (
     load_players_with_lower,
     parse_iso_minutes,
     parse_minutes,
+    unfinished_game_ids,
 )
 
 router = APIRouter()
 
 
 def _avg_pct(row, h, gp):
-    """Return (avg, pct) closures for per-game averages and percentage columns
-    over a stats `row` indexed by header map `h`."""
 
     def avg(key):
         return round((row[h[key]] or 0) / gp, 1)
@@ -49,7 +48,6 @@ def _avg_pct(row, h, gp):
 
 
 def _game_log_entry(r: dict) -> dict:
-    """Last-N-games row from a PlayerGameLogs row keyed by header."""
     return {
         "matchup": game_label(r["GAME_DATE"], r["MATCHUP"]),
         "minutes": (r["MIN_SEC"] or "").split(":")[0],
@@ -73,7 +71,6 @@ async def search_players(
     offset: int = Query(default=0, ge=0),
     league: str = Query(default="nba"),
 ):
-    """Search for players by name with pagination"""
     cleaned = " ".join(q.split())
     if not cleaned:
         raise HTTPException(status_code=400, detail="Query cannot be empty")
@@ -106,7 +103,6 @@ async def get_player_stats(
     ids: str = Query(...),
     league: str = Query(default="nba"),
 ):
-    """Get live stats for specific players"""
     players_ids = {
         int(pid)
         for pid in (p.strip() for p in ids.split(","))
@@ -123,13 +119,12 @@ async def get_player_stats(
 
     def _sync():
         results = []
-        # Use all games on the scoreboard to avoid missing players with stale team IDs.
-        # Cost is low (max ~15 games) and keeps traded/free-agent players visible.
+        # all games, not the player's team: team IDs go stale after trades
         soon_utc = (datetime.now(UTC) + timedelta(hours=1)).strftime(
             "%Y-%m-%dT%H:%M:%SZ"
         )
         try:
-            # The CDN publishes pregame boxscores (zero stats) about an hour before tip-off.
+            # the CDN publishes zero-stat pregame boxscores about an hour before tip-off
             relevant_games = [
                 game
                 for game in get_cached_scoreboard(league_id)
@@ -198,7 +193,6 @@ async def get_player_stats(
 async def get_game_players(
     game_id: str = Path(..., pattern=r"^(?:00[1-6]|10[0-9])\d{7}$"),
 ):
-    """Get all player stats for a specific game with advanced metrics"""
     cache_key = f"game_players_{game_id}"
     cached = cache.get(cache_key)
     if cached is not None:
@@ -213,6 +207,8 @@ async def get_game_players(
             return _game_players_from_live(game_id, league_id=league_id)
         except Exception as ex:
             log_exceptions(ex, f"game_players_live_fallback game_id={game_id}")
+            if game_id in unfinished_game_ids(league_id):
+                raise
             return _game_players_from_v3(game_id)
 
     result = await asyncio.to_thread(_sync)
@@ -224,7 +220,6 @@ async def get_game_players(
 def _player_box_entry(
     player_id, name: str, minutes: str, stats: dict, starter: bool
 ) -> dict:
-    """Build a game-players row from a boxscore player's stats."""
     fgm = stats["fieldGoalsMade"]
     fga = stats["fieldGoalsAttempted"]
     return {
@@ -280,7 +275,6 @@ _INACTIVE_REASONS = {
 
 
 def _inactive_reason(player: dict) -> str:
-    """'Right Knee' from 'Right Knee; N/A', else a label for notPlayingReason."""
     desc = (player.get("notPlayingDescription") or "").split(";")[0].strip()
     if desc:
         return desc
@@ -385,8 +379,6 @@ def _game_players_from_live(game_id: str, league_id: str = "00") -> dict:
 
 
 def _game_players_from_v3(game_id: str) -> dict:
-    """Build the game-players response from BoxScoreTraditionalV3 (fallback for
-    finished games no longer served by the live CDN)."""
     box = get_cached_boxscore_v3(game_id)
 
     teams_by_id: dict = {}
@@ -436,7 +428,6 @@ async def get_last_n_games_stats(
     n: int = Query(default=5, ge=1, le=15),
     league: str = Query(default="nba"),
 ):
-    """Get last N games stats for a specific player"""
     league_id = "10" if league == "wnba" else "00"
     season_fn = get_wnba_current_season if league_id == "10" else get_current_season
     cache_key = f"last_n_games_{league_id}_{player_id}_{n}_{season_fn()}"
@@ -500,7 +491,6 @@ async def get_last_n_games_stats(
 
 
 def _career_regular_season(player_id: int, league_id: str) -> dict:
-    """PlayerCareerStats regular-season totals, shared by season-avg and profile."""
     cache_key = f"raw_career_{league_id}_{player_id}"
     with cache.lock(cache_key):
         cached = cache.get(cache_key)
@@ -522,7 +512,6 @@ async def get_player_season_avg(
     player_id: int = Path(..., gt=0),
     league: str = Query(default="nba"),
 ):
-    """Get current season averages for a player"""
     league_id = "10" if league == "wnba" else "00"
     season_fn = get_wnba_current_season if league_id == "10" else get_current_season
     cache_key = f"season_avg_{league_id}_{player_id}_{season_fn()}"
@@ -604,7 +593,6 @@ async def get_player_profile(
     player_id: int = Path(..., gt=0),
     league: str = Query(default="nba"),
 ):
-    """Get player profile: bio + career season-by-season."""
     league_id = "10" if league == "wnba" else "00"
     cache_key = f"player_profile_{league_id}_{player_id}"
     cached = cache.get(cache_key)

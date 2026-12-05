@@ -1,5 +1,3 @@
-"""Unit tests for helpers/common.py — SimpleCache and helpers/logger.py."""
-
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -8,7 +6,6 @@ from helpers.common import SimpleCache
 
 @contextmanager
 def fake_clock(start=1000.0):
-    """Patch helpers.common.time.time with a steppable fake clock."""
     t = [start]
 
     def now():
@@ -120,7 +117,7 @@ class TestSimpleCache:
             assert self.cache.get("long") == "here"
 
     def test_evict_loop_calls_evict_expired(self):
-        # Patch sleep to return once then raise to break the infinite loop.
+        # raise on the second sleep to break the infinite loop
         call_count = [0]
         original_evict = self.cache._evict_expired
 
@@ -172,7 +169,6 @@ class TestSimpleCache:
         assert small.get("d") == 4
 
     def test_maxsize_eviction_keeps_short_ttl_entry(self):
-        # Eviction goes by write recency, not by soonest expiry.
         small = SimpleCache(maxsize=2)
         small.set("a", 1, ttl_seconds=86400)
         small.set("b", 2, ttl_seconds=86400)

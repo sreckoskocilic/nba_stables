@@ -191,7 +191,9 @@ function _poller(view, load) {
   const run = () => {
     if (armed && !document.hidden && _activeView() === view) load(true);
   };
-  document.addEventListener("visibilitychange", run);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && _activeView() === view) load(true);
+  });
   return {
     arm() {
       armed = true;
@@ -1718,23 +1720,29 @@ function setLeague(league) {
   document.getElementById("trackerContent").innerHTML = _trackerEmpty;
   clearLastNPlayer();
   document.getElementById("lastNContent").innerHTML = _profileEmpty;
+  _sgMonth = null;
+  _sgTeam = "";
+  _dropLoadedData();
+  if (_NBA_ONLY_TABS.includes(_activeView())) {
+    showView("scoreboard");
+    return;
+  }
+  _reloadActiveView();
+}
+function _dropLoadedData() {
   _standingsData = null;
   playoffsData = null;
   _seasonDoublesData = null;
   _seasonLeadersData = null;
   _seasonHighsData = null;
   _seasonGamesData = null;
-  _sgMonth = null;
-  _sgTeam = "";
+  _tradesData = null;
   _boxscoreDateBtns.forEach((b) => (b.hidden = false));
   _leaderDateBtns.forEach((b) => (b.hidden = false));
   _loadDateLabels();
-  const view = _activeView();
-  if (_NBA_ONLY_TABS.includes(view)) {
-    showView("scoreboard");
-    return;
-  }
-  switch (view) {
+}
+function _reloadActiveView() {
+  switch (_activeView()) {
     case "scoreboard":
       loadScoreboard();
       break;
@@ -1762,8 +1770,24 @@ function setLeague(league) {
     case "seasonHighs":
       loadSeasonHighs(true);
       break;
+    case "injuries":
+      loadInjuries();
+      break;
+    case "trades":
+      loadTrades(true);
+      break;
   }
 }
+const _scoreDay = () => new Date(Date.now() - 13 * 3600e3).toDateString();
+let _dayKey = _scoreDay();
+function _checkDayRoll() {
+  if (_scoreDay() === _dayKey) return;
+  _dayKey = _scoreDay();
+  _dropLoadedData();
+  _reloadActiveView();
+}
+setInterval(_checkDayRoll, 60e3);
+document.addEventListener("visibilitychange", () => document.hidden || _checkDayRoll());
 _leagueBtns.forEach((b) => b.addEventListener("click", () => setLeague(b.dataset.league)));
 
 (function initHelp() {

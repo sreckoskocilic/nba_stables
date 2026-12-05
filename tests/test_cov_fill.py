@@ -181,7 +181,6 @@ def _make_stats_row(pid):
 
 
 def test_get_cached_boxscore_v3_cache_miss(monkeypatch):
-    """get_cached_boxscore_v3 fetches and returns the boxscore on a cache miss."""
     from helpers.stats import get_cached_boxscore_v3
 
     fake_game_id = "TESTGAME001"
@@ -197,7 +196,6 @@ def test_get_cached_boxscore_v3_cache_miss(monkeypatch):
 
 
 def test_lifespan_warns_invalid_workers(monkeypatch, caplog):
-    """Lifespan warns when EXECUTOR_WORKERS is above the maximum."""
     import logging
 
     import helpers.common as _common
@@ -210,7 +208,6 @@ def test_lifespan_warns_invalid_workers(monkeypatch, caplog):
 
 
 def test_lifespan_warns_missing_injuries_file(monkeypatch, caplog):
-    """Lifespan warns when the CBS injuries file is absent at startup."""
     import logging
 
     monkeypatch.setattr("main.os.path.exists", lambda _: False)
@@ -220,7 +217,6 @@ def test_lifespan_warns_missing_injuries_file(monkeypatch, caplog):
 
 
 def test_security_headers_page_route(client):
-    """Cover security.py: non-API, non-soccer routes get PAGE_CSP."""
     r = client.get("/not-an-api-route")
     csp = r.headers.get("Content-Security-Policy", "")
     assert "font-src 'self';" in csp
@@ -244,7 +240,6 @@ def test_player_profile_cached_branch(client):
 
 
 def test_player_profile_404_when_bio_and_career_both_fail(client, monkeypatch):
-    """Cover the _not_found return + 404 raise."""
     cpi_fail = MagicMock(side_effect=ValueError("boom bio"))
     pcs_fail = MagicMock(side_effect=ValueError("boom career"))
     monkeypatch.setattr("routes.players.commonplayerinfo.CommonPlayerInfo", cpi_fail)
