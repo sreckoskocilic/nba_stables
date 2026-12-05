@@ -17,6 +17,7 @@ def client():
 
 
 HIGHS_HEADERS = [
+    "PLAYER_ID",
     "PLAYER_NAME",
     "TEAM_ABBREVIATION",
     "GAME_DATE",
@@ -42,6 +43,7 @@ HIGHS_HEADERS = [
 
 def _highs_row(
     name="LeBron James",
+    pid=2544,
     team="LAL",
     date="2024-01-15",
     matchup="LAL vs. BOS",
@@ -60,6 +62,7 @@ def _highs_row(
 ):
     h = {k: i for i, k in enumerate(HIGHS_HEADERS)}
     row = [None] * len(HIGHS_HEADERS)
+    row[h["PLAYER_ID"]] = pid
     row[h["PLAYER_NAME"]] = name
     row[h["TEAM_ABBREVIATION"]] = team
     row[h["GAME_DATE"]] = date
@@ -182,6 +185,7 @@ class TestGetSeasonHighs:
         ]
         resp = self._call(client, rows)
         player = resp.json()["highs"]["points"]["players"][0]
+        assert player["playerId"] == 2544
         assert player["name"] == "Player A"
         assert player["team"] == "LAL"
         assert player["matchup"] == "2024/01/15 LAL-BOS"

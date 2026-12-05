@@ -382,7 +382,7 @@ async function loadTrackedStats(quiet = false) {
     el.innerHTML = `<div class="wrap"><table class="t ps pins"><thead><tr><th>Player</th><th>Team</th><th class="n">MIN</th><th class="n">PTS</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">BLK</th><th class="n">STL</th><th class="n">PF</th></tr></thead><tbody>${d.players
       .map(
         (p) =>
-          `<tr><td class="b">${esc(p.name)}</td><td>${esc(p.team)}</td>${cell(p, "min", p.minutes)}${cell(p, "pts", p.points, "points")}${cell(p, "fg", p.fg)}${cell(p, "3pt", p.threePointers)}${cell(p, "ft", p.ft)}${cell(p, "reb", p.rebounds, "rebounds")}${cell(p, "ast", p.assists, "assists")}${cell(p, "blk", p.blocks, "blocks")}${cell(p, "stl", p.steals, "steals")}${cell(p, "pf", p.fouls)}</tr>`,
+          `<tr><td class="b">${_pLink(p.id, p.name)}</td><td>${esc(p.team)}</td>${cell(p, "min", p.minutes)}${cell(p, "pts", p.points, "points")}${cell(p, "fg", p.fg)}${cell(p, "3pt", p.threePointers)}${cell(p, "ft", p.ft)}${cell(p, "reb", p.rebounds, "rebounds")}${cell(p, "ast", p.assists, "assists")}${cell(p, "blk", p.blocks, "blocks")}${cell(p, "stl", p.steals, "steals")}${cell(p, "pf", p.fouls)}</tr>`,
       )
       .join("")}</tbody></table></div>`;
     el.querySelector(".pins").addEventListener("click", (e) => {
@@ -460,12 +460,12 @@ function _renderTeamPlayers(team) {
   const players = team.players.filter((p) => p.minutes !== "0:00" && p.minutes !== "0" && p.minutes !== 0);
   const inactive = team.inactive || [];
   const out = inactive.length
-    ? `<div class="pt-out"><span class="m">Inactive:</span> ${inactive.map((i) => `${esc(i.name)} <span class="m">(${esc(i.reason)})</span>`).join(", ")}</div>`
+    ? `<div class="pt-out"><span class="m">Inactive:</span> ${inactive.map((i) => `${_pLink(i.playerId, i.name)} <span class="m">(${esc(i.reason)})</span>`).join(", ")}</div>`
     : "";
   return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p"><colgroup><col style="width:26ch">${"<col>".repeat(13)}</colgroup><thead><tr><th>Player</th><th class="n">MIN</th><th class="n">PTS</th><th class="n reb-h">REB (O/D)</th><th class="n">AST</th><th class="n">FG</th><th class="n">FG%</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th><th class="n">PF</th><th class="n">+/-</th></tr></thead><tbody>${players
     .map(
       (p) =>
-        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${esc(p.name)}</td><td class="n m2">${esc(p.minutes)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)} <span class="od">(${esc(p.offRebounds)}/${esc(p.defRebounds)})</span></td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${esc(p.fg)}</td><td class="n">${pct(p.fgPct, 1)}</td><td class="n">${esc(p.threePt)}</td><td class="n">${esc(p.ft)}</td><td class="n">${statVal("steals", p.steals)}</td><td class="n">${statVal("blocks", p.blocks)}</td><td class="n">${esc(p.turnovers)}</td><td class="n">${esc(p.fouls)}</td><td class="n">${_signed(p.plusMinus)}</td></tr>`,
+        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td><td class="n m2">${esc(p.minutes)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)} <span class="od">(${esc(p.offRebounds)}/${esc(p.defRebounds)})</span></td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${esc(p.fg)}</td><td class="n">${pct(p.fgPct, 1)}</td><td class="n">${esc(p.threePt)}</td><td class="n">${esc(p.ft)}</td><td class="n">${statVal("steals", p.steals)}</td><td class="n">${statVal("blocks", p.blocks)}</td><td class="n">${esc(p.turnovers)}</td><td class="n">${esc(p.fouls)}</td><td class="n">${_signed(p.plusMinus)}</td></tr>`,
     )
     .join("")}</tbody></table></div>${out}</div>`;
 }
@@ -685,6 +685,17 @@ async function loadInjuries() {
 }
 
 let lastNSelectedPlayer = null;
+const _pLink = (id, name) =>
+  id
+    ? `<a class="plink" href="#" data-action="openProfile" data-player-id="${escAttr(id)}" data-name="${escAttr(name)}">${esc(name)}</a>`
+    : esc(name);
+function openProfile(id, name) {
+  lastNSelectedPlayer = { id, name };
+  document.getElementById("lastNPlayerChip").innerHTML = _chip(name, "clearLastNPlayer", "");
+  document.getElementById("lastNBtn").disabled = false;
+  showView("lastngames");
+  loadPlayerProfile();
+}
 const PROFILE_RECENT_N = 10;
 function _renderProfileBio(profile, fallbackName) {
   const bio = (profile && profile.bio) || {};
@@ -1175,7 +1186,7 @@ function _renderTrades() {
     .map((t) => {
       const dateStr = new Date(`${t.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
       const badge = `<span class="mv ${_TYPE_CLASS[t.type] || "mv-other"}">${esc(_TYPE_LABEL[t.type] || t.type)}</span>`;
-      return `<tr><td class="nw">${esc(dateStr)}</td><td class="nw">${esc(t.teamName)}</td><td class="nw b">${esc(t.playerName)}</td><td>${badge}</td><td class="desc">${_hlDesc(t.description)}</td></tr>`;
+      return `<tr><td class="nw">${esc(dateStr)}</td><td class="nw">${esc(t.teamName)}</td><td class="nw b">${_pLink(t.playerId, t.playerName)}</td><td>${badge}</td><td class="desc">${_hlDesc(t.description)}</td></tr>`;
     })
     .join("")}</tbody></table></div>`;
 }
@@ -1212,7 +1223,7 @@ function renderSeasonDoubles() {
         : list
             .map((p) => {
               const pid = escAttr(p.playerId);
-              return `<tr><td class="rk">${esc(p.rank)}</td><td class="b">${esc(p.name)}</td><td class="c">${esc(p.team)}</td><td class="n hl">${p.playoff ? `${esc(p.count)}/${esc(p.playoff)}` : esc(p.count)}</td>${
+              return `<tr><td class="rk">${esc(p.rank)}</td><td class="b">${_pLink(p.playerId, p.name)}</td><td class="c">${esc(p.team)}</td><td class="n hl">${p.playoff ? `${esc(p.count)}/${esc(p.playoff)}` : esc(p.count)}</td>${
                 isTd
                   ? `<td class="c"><button class="mini" data-action="toggleTdGames" data-player-id="${pid}" aria-expanded="false">Details</button></td></tr><tr class="tdd" id="td-details-${pid}" hidden><td colspan="5"><div class="wrap" id="td-games-${pid}"></div></td>`
                   : ""
@@ -1279,7 +1290,7 @@ async function loadScoreboard(quiet = false) {
     }
     const leaderCells = (leader) =>
       leader && leader.name
-        ? `<td class="ldn">${esc(leader.name)}</td><td class="n">${safeVal(leader.points)}</td><td class="n">${safeVal(leader.rebounds)}</td><td class="n">${safeVal(leader.assists)}</td>`
+        ? `<td class="ldn">${_pLink(leader.playerId, leader.name)}</td><td class="n">${safeVal(leader.points)}</td><td class="n">${safeVal(leader.rebounds)}</td><td class="n">${safeVal(leader.assists)}</td>`
         : '<td class="ldn z">-</td><td class="n z">-</td><td class="n z">-</td><td class="n z">-</td>';
     const showRec = games.some((g) => g.homeTeam?.record || g.awayTeam?.record);
     const rec = (team) => (showRec ? `<td class="n rec">${esc(team?.record ?? "")}</td>` : "");
@@ -1352,7 +1363,7 @@ async function loadLeaders() {
     content.innerHTML = `<div class="wrap"><table class="t lt-t"><thead><tr><th>Category</th><th class="n">Best</th><th>Player</th><th>Team</th></tr></thead><tbody>${leaders
       .map((leader) => {
         const players = Array.isArray(leader.players) ? leader.players : [];
-        return `<tr><td>${esc(leader.label)}</td><td class="n hl">${esc(leader.value)}</td><td>${_playerLines(players, (p) => esc(p.name))}</td><td>${_playerLines(players, (p) => esc(p.team))}</td></tr>`;
+        return `<tr><td>${esc(leader.label)}</td><td class="n hl">${esc(leader.value)}</td><td>${_playerLines(players, (p) => _pLink(p.playerId, p.name))}</td><td>${_playerLines(players, (p) => esc(p.team))}</td></tr>`;
       })
       .join("")}</tbody></table></div>`;
   } catch (e) {
@@ -1398,7 +1409,7 @@ function renderSeasonLeaders() {
         `<section class="card"><div class="wrap"><table class="t db-t"><thead><tr><th class="rk">#</th><th>${esc(c.label)}</th><th class="c">Team</th><th class="n">${esc(c.short)}</th></tr></thead><tbody>${c.players
           .map(
             (p) =>
-              `<tr><td class="rk">${esc(p.rank)}</td><td class="b">${esc(p.name)}</td><td class="c">${esc(p.team)}</td><td class="n hl">${Number(p.value).toFixed(1)}</td></tr>`,
+              `<tr><td class="rk">${esc(p.rank)}</td><td class="b">${_pLink(p.playerId, p.name)}</td><td class="c">${esc(p.team)}</td><td class="n hl">${Number(p.value).toFixed(1)}</td></tr>`,
           )
           .join("")}</tbody></table></div></section>`,
     )
@@ -1431,8 +1442,11 @@ async function loadSeasonGames(force = false) {
 }
 function _buildSeasonGamesControls() {
   const games = _seasonGamesData;
-  const months = [...new Set(games.map((g) => g.date.slice(0, 7)))].sort().reverse();
-  if (_sgMonth !== "all" && !months.includes(_sgMonth)) _sgMonth = months[0] || "all";
+  const months = [...new Set(games.map((g) => g.date.slice(0, 7)))].sort();
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+  if (_sgMonth !== "all" && !months.includes(_sgMonth))
+    _sgMonth = months.includes(thisMonth) ? thisMonth : months[months.length - 1] || "all";
   const label = (m) => {
     const [y, mo] = m.split("/").map(Number);
     return new Date(y, mo - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" });
@@ -1472,21 +1486,22 @@ function renderSeasonGames() {
       (g) =>
         (_sgMonth === "all" || g.date.startsWith(_sgMonth)) &&
         (!team || String(g.homeId) === team || String(g.awayId) === team),
-    )
-    .reverse();
+    );
   document.getElementById("sgCount").textContent = `${games.length} Games`;
   if (games.length === 0) {
-    content.innerHTML = emptyHtml("No Games", "No finished games for this selection");
+    content.innerHTML = emptyHtml("No Games", "No games for this selection");
     return;
   }
   const w = (v, win) => (win ? `<span class="t-elite">${esc(v)}</span>` : esc(v));
   content.innerHTML = `<div class="wrap"><table class="t ps sg-t"><thead><tr><th>Date</th><th>Home</th><th class="c">Score</th><th>Away</th>${team ? '<th class="c">W/L</th>' : ""}<th class="c">Box Score</th></tr></thead><tbody>${games
     .map((g) => {
-      const hw = g.homeScore > g.awayScore;
       const d = new Date(`${g.date.replaceAll("/", "-")}T12:00:00`).toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
       });
+      if (!g.final)
+        return `<tr${g.playoff ? ' class="pg"' : ""}><td class="nw">${esc(d)}</td><td class="nw">${esc(g.homeName)}</td><td class="c nw m">${esc(g.time || "TBD")}</td><td class="nw">${esc(g.awayName)}</td>${team ? "<td></td>" : ""}<td></td></tr>`;
+      const hw = g.homeScore > g.awayScore;
       const won = String(g.homeId) === team ? hw : !hw;
       const wl = team ? `<td class="c">${won ? '<span class="t-elite">W</span>' : '<span class="s-out">L</span>'}</td>` : "";
       const gid = escAttr(g.gameId);
@@ -1557,7 +1572,7 @@ function renderSeasonHighs() {
       const details = players.length
         ? `<td class="c"><button class="mini" data-action="toggleHighDetails" data-idx="${i}" aria-expanded="false">Details</button></td></tr><tr class="tdd" id="sh-details-${i}" hidden><td colspan="5"><div class="wrap">${_highGamesTable(players)}</div></td>`
         : "<td></td>";
-      return `<tr${isPlayoff ? ' class="pg"' : ""}><td>${esc(high.label)}</td><td class="n hl">${esc(high.value)}</td><td>${_playerLines(players, (p) => esc(p.name))}</td><td>${_playerLines(players, (p) => esc(p.team))}</td>${details}</tr>`;
+      return `<tr${isPlayoff ? ' class="pg"' : ""}><td>${esc(high.label)}</td><td class="n hl">${esc(high.value)}</td><td>${_playerLines(players, (p) => _pLink(p.playerId, p.name))}</td><td>${_playerLines(players, (p) => esc(p.team))}</td>${details}</tr>`;
     })
     .join("")}</tbody></table></div>`;
 }
@@ -1623,7 +1638,7 @@ async function loadBoxscores() {
           return `${open}${teams
             .map((team) => {
               const leader = team.leader || {};
-              return `<div class="bxm"><div class="bxm-h"><span class="tm">${esc(team.name)}</span><span class="sc">${safeVal(team.score)}</span></div><div class="bxm-s"><span>FG ${pct(team.stats?.fgPct, 0)}</span><span>3 PT ${pct(team.stats?.threePtPct, 0)}</span><span>FT ${pct(team.stats?.ftPct, 0)}</span><span>REB ${safeVal(team.stats?.rebounds)}</span><span>AST ${safeVal(team.stats?.assists)}</span><span>TO ${safeVal(team.stats?.turnovers)}</span></div><div class="bxm-l">${esc(leader.name)} <span>${safeVal(leader.points)}/${safeVal(leader.rebounds)}/${safeVal(leader.assists)}</span></div></div>`;
+              return `<div class="bxm"><div class="bxm-h"><span class="tm">${esc(team.name)}</span><span class="sc">${safeVal(team.score)}</span></div><div class="bxm-s"><span>FG ${pct(team.stats?.fgPct, 0)}</span><span>3 PT ${pct(team.stats?.threePtPct, 0)}</span><span>FT ${pct(team.stats?.ftPct, 0)}</span><span>REB ${safeVal(team.stats?.rebounds)}</span><span>AST ${safeVal(team.stats?.assists)}</span><span>TO ${safeVal(team.stats?.turnovers)}</span></div><div class="bxm-l">${_pLink(leader.playerId, leader.name)} <span>${safeVal(leader.points)}/${safeVal(leader.rebounds)}/${safeVal(leader.assists)}</span></div></div>`;
             })
             .join("")}${tail}</article>`;
         }
@@ -1631,7 +1646,7 @@ async function loadBoxscores() {
           .map((team) => {
             const leader = team.leader || {};
             const st = team.stats || {};
-            return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${safeVal(st.fg)}</td><td class="n">${pct(st.fgPct, 1)}</td><td class="n">${safeVal(st.threePt)}</td><td class="n">${pct(st.threePtPct, 1)}</td><td class="n">${safeVal(st.ft)}</td><td class="n">${pct(st.ftPct, 1)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td><td class="ldn">${esc(leader.name)}</td><td class="n">${safeVal(leader.points)}</td><td class="n">${safeVal(leader.rebounds)}</td><td class="n">${safeVal(leader.assists)}</td></tr>`;
+            return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${safeVal(st.fg)}</td><td class="n">${pct(st.fgPct, 1)}</td><td class="n">${safeVal(st.threePt)}</td><td class="n">${pct(st.threePtPct, 1)}</td><td class="n">${safeVal(st.ft)}</td><td class="n">${pct(st.ftPct, 1)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td><td class="ldn">${_pLink(leader.playerId, leader.name)}</td><td class="n">${safeVal(leader.points)}</td><td class="n">${safeVal(leader.rebounds)}</td><td class="n">${safeVal(leader.assists)}</td></tr>`;
           })
           .join("")}</tbody></table></div></div>${tail}</article>`;
       })
@@ -1666,6 +1681,10 @@ const _ACTIONS = {
   toggleTeamGames: (t) => toggleTeamGames(parseInt(t.dataset.teamId, 10), t),
   toggleGameDetails: (t, e) => !e.target.closest(".bx-det") && toggleGameDetails(t.dataset.gameId, t),
   clearLastNPlayer: () => clearLastNPlayer(),
+  openProfile: (t, e) => {
+    e.preventDefault();
+    openProfile(parseInt(t.dataset.playerId, 10), t.dataset.name);
+  },
 };
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-action]");

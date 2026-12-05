@@ -104,6 +104,7 @@ body {
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
+.plink:hover { color: var(--mint); text-decoration: underline; }
 p { margin: 0; }
 :focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; border-radius: 2px; }
 [hidden] { display: none !important; }
@@ -538,7 +539,7 @@ tr.pg > td { background: rgba(201, 214, 154, .16); }
 </section>
 
 <section class="view" id="v-seasonGames">
-<div class="vh"><h1>Season Games</h1><span class="badge-s" id="sgCount"></span><button class="btn" data-action="loadSeasonGames" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><select class="sel" id="sgTeam" aria-label="Team"><option value="">All Teams</option></select></div>
+<div class="vh"><h1>Season Games</h1><span class="badge-s" id="sgCount"></span><button class="btn" data-action="loadSeasonGames" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><select class="sel" id="sgTeam" aria-label="Team"><option value="">All Teams</option></select><span class="note inl">Start times in CET</span></div>
 <div class="sg-row"><div class="seg" id="sgMonths" role="group" aria-label="Month"></div></div>
 <div id="seasonGamesContent"><div class="loading"><span class="spin"></span>Loading games...</div></div>
 </section>

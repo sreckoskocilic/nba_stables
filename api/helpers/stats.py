@@ -24,6 +24,7 @@ from constants import (
     GH_GAME_STATUS,
     GL_AST,
     GL_GAME_ID,
+    GL_PERSON_ID,
     GL_PLAYER_NAME,
     GL_PTS,
     GL_REB,
@@ -455,12 +456,13 @@ def get_scoreboard_v3_by_date(
         return sb
 
 
-# Compact leaders list indices (from get_games_leaders_list: [name, pts, reb, ast, team_id])
+# Compact leaders list indices (from get_games_leaders_list: [name, pts, reb, ast, team_id, person_id])
 _CL_PLAYER_NAME = 0
 _CL_PTS = 1
 _CL_REB = 2
 _CL_AST = 3
 _CL_TEAM_ID = 4
+_CL_PERSON_ID = 5
 
 
 def find_category_leaders(
@@ -535,6 +537,7 @@ def get_games_leaders_list(days_offset: int = 1, league_id: str = "00") -> dict:
                     ld["rebounds"],
                     ld["assists"],
                     g[f"{side}Team"]["teamId"],
+                    ld.get("personId"),
                 ]
                 for side in ("home", "away")
                 for ld in [g["gameLeaders"][f"{side}Leaders"]]
@@ -556,6 +559,7 @@ def get_games_leaders_list(days_offset: int = 1, league_id: str = "00") -> dict:
                     ld[GL_REB],
                     ld[GL_AST],
                     ld[GL_TEAM_ID],
+                    ld[GL_PERSON_ID],
                 ]
             )
     return g_dict
@@ -587,7 +591,7 @@ def fetch_single_boxscore(
         game = data.get("game", {})
         game_box = {"gameId": game_id, "teams": []}
         leaders_by_team = {
-            ld[_CL_TEAM_ID]: ld for ld in leaders_data if len(ld) > _CL_TEAM_ID
+            ld[_CL_TEAM_ID]: ld for ld in leaders_data if len(ld) > _CL_PERSON_ID
         }
 
         for team_key in ["homeTeam", "awayTeam"]:
@@ -595,10 +599,17 @@ def fetch_single_boxscore(
             team_id = team["teamId"]
             s = team["statistics"]
 
-            leader = {"name": "", "points": 0, "rebounds": 0, "assists": 0}
+            leader = {
+                "playerId": None,
+                "name": "",
+                "points": 0,
+                "rebounds": 0,
+                "assists": 0,
+            }
             ld = leaders_by_team.get(team_id)
             if ld:
                 leader = {
+                    "playerId": ld[_CL_PERSON_ID],
                     "name": ld[_CL_PLAYER_NAME],
                     "points": ld[_CL_PTS],
                     "rebounds": ld[_CL_REB],

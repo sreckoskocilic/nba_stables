@@ -278,12 +278,14 @@ def make_live_game(**kw):
         },
         "gameLeaders": {
             "homeLeaders": {
+                "personId": 2544,
                 "name": "LeBron James",
                 "points": 28,
                 "rebounds": 8,
                 "assists": 6,
             },
             "awayLeaders": {
+                "personId": 1628369,
                 "name": "Jayson Tatum",
                 "points": 32,
                 "rebounds": 9,
@@ -431,7 +433,7 @@ def make_scoreboard_v3(games=None):
                     gid,
                     tid,
                     0,
-                    0,
+                    leader.get("personId", 0),
                     leader.get("name", ""),
                     0,
                     0,

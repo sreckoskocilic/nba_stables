@@ -1516,8 +1516,8 @@ class TestBoxscoreExtras:
         assert player["onCourt"] is True
         assert player["plusMinus"] == 8
         assert home["inactive"] == [
-            {"name": "Hurt Guy", "reason": "Right Knee"},
-            {"name": "Two Way", "reason": "G League two-way"},
+            {"playerId": 2, "name": "Hurt Guy", "reason": "Right Knee"},
+            {"playerId": 3, "name": "Two Way", "reason": "G League two-way"},
         ]
 
     def test_final_game_has_no_on_court_flag(self, client):
@@ -1669,9 +1669,9 @@ class TestSeasonLeaders:
         body = self._get(client, rows)
         assert body["minGames"] == 7
         points = next(c for c in body["categories"] if c["key"] == "points")
-        assert [(p["name"], p["value"]) for p in points["players"]] == [
-            ("Star", 30.0),
-            ("Traded", 25.0),
+        assert [(p["playerId"], p["name"], p["value"]) for p in points["players"]] == [
+            (1, "Star", 30.0),
+            (2, "Traded", 25.0),
         ]
         assert points["short"] == "PPG"
 
@@ -1722,6 +1722,7 @@ def _sched_game(game_id, date, home, away, status=3):
     return {
         "gameId": game_id,
         "gameDateEst": f"{date}T00:00:00Z",
+        "gameDateTimeUTC": f"{date}T19:00:00Z",
         "gameStatus": status,
         "homeTeam": _sched_team(*home),
         "awayTeam": _sched_team(*away),
@@ -1843,6 +1844,13 @@ class TestSeasonGames:
                                 (2, "BOS", 0),
                                 1,
                             ),
+                            _sched_game(
+                                "0042600201",
+                                "2027-05-01",
+                                (0, "", 0),
+                                (0, "", 0),
+                                1,
+                            ),
                         ]
                     }
                 ]
@@ -1866,6 +1874,8 @@ class TestSeasonGames:
                 "homeName": "City Gsw",
                 "awayName": "City Lal",
                 "playoff": False,
+                "final": True,
+                "time": None,
             },
             {
                 "date": "2027/04/20",
@@ -1879,6 +1889,23 @@ class TestSeasonGames:
                 "homeName": "City Lal",
                 "awayName": "City Bos",
                 "playoff": True,
+                "final": True,
+                "time": None,
+            },
+            {
+                "date": "2026/11/01",
+                "home": "LAL",
+                "away": "BOS",
+                "homeScore": 0,
+                "awayScore": 0,
+                "gameId": "0022600030",
+                "homeId": 1,
+                "awayId": 2,
+                "homeName": "City Lal",
+                "awayName": "City Bos",
+                "playoff": False,
+                "final": False,
+                "time": "20:00",
             },
         ]
         mock.assert_called_once_with("00", "scheduleLeagueV2.json", kind="staticData")

@@ -280,11 +280,12 @@ def _game_row(game_id, status):
     return row
 
 
-def _leader_row(game_id, team_id, player_name, pts, reb, ast):
+def _leader_row(game_id, team_id, player_name, pts, reb, ast, pid=7):
     """game_leaders row at the indices stats.py reads."""
     row = [None] * 12
     row[0] = game_id
     row[1] = team_id
+    row[3] = pid
     row[4] = player_name
     row[9] = pts
     row[10] = reb
@@ -394,8 +395,8 @@ class TestTodayLiveFallback:
             result = get_games_leaders_list(0)
         assert result == {
             GAME_ID: [
-                ["LeBron James", 28, 8, 6, TEAM_ID_LAL],
-                ["Jayson Tatum", 32, 9, 4, TEAM_ID_BOS],
+                ["LeBron James", 28, 8, 6, TEAM_ID_LAL, 2544],
+                ["Jayson Tatum", 32, 9, 4, TEAM_ID_BOS, 1628369],
             ]
         }
 
@@ -467,7 +468,7 @@ class TestGetGamesLeadersList:
     def test_leader_data_mapped_to_correct_game(self):
         ld = _leader_row("001", 101, "Player A", 30, 10, 5)
         result = self._call([_game_row("001", 2)], [ld])
-        assert result["001"] == [["Player A", 30, 10, 5, 101]]
+        assert result["001"] == [["Player A", 30, 10, 5, 101, 7]]
 
     def test_leader_for_unknown_game_ignored(self):
         ld = _leader_row("999", 101, "Ghost Player", 20, 5, 3)
@@ -610,17 +611,19 @@ class TestFetchSingleBoxscore:
         assert stats["turnovers"] == 11
 
     def test_leader_matched_by_team_id(self):
-        leaders = [["LeBron James", 35, 8, 7, 101]]
+        leaders = [["LeBron James", 35, 8, 7, 101, 2544]]
         result = self._call(leaders_data=leaders)
         laker_team = next(
             t for t in result["teams"] if t["name"] == "Los Angeles Lakers"
         )
+        assert laker_team["leader"]["playerId"] == 2544
         assert laker_team["leader"]["name"] == "LeBron James"
         assert laker_team["leader"]["points"] == 35
 
     def test_leader_not_matched_uses_defaults(self):
         result = self._call(leaders_data=[])
         assert result["teams"][0]["leader"] == {
+            "playerId": None,
             "name": "",
             "points": 0,
             "rebounds": 0,

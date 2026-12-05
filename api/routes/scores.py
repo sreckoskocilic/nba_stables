@@ -13,6 +13,7 @@ from constants import (
     GH_STATUS_TEXT,
     GL_AST,
     GL_GAME_ID,
+    GL_PERSON_ID,
     GL_PLAYER_NAME,
     GL_PTS,
     GL_REB,
@@ -82,7 +83,7 @@ from helpers.stats import (
 
 router = APIRouter()
 
-_EMPTY_LEADER = {"name": "", "points": 0, "rebounds": 0, "assists": 0}
+_EMPTY_LEADER = {"playerId": None, "name": "", "points": 0, "rebounds": 0, "assists": 0}
 
 
 # Series counts only change after a playoff game ends; cache longer than scoreboard.
@@ -236,6 +237,7 @@ async def get_scoreboard(league: str = Query(default="nba")):
 def _live_leader(ld: dict) -> dict:
     """Build a scoreboard leader dict from a live-API leaders entry."""
     return {
+        "playerId": ld.get("personId") or None,
         "name": fix_encoding(ld["name"]) if ld["name"] else "",
         "points": ld["points"],
         "rebounds": ld["rebounds"],
@@ -266,6 +268,7 @@ def _box_leader(team: dict, current: dict) -> dict:
     top = max(players, key=lambda p: p["statistics"]["points"])
     stats = top["statistics"]
     return {
+        "personId": top.get("personId"),
         "name": top["name"],
         "points": stats["points"],
         "rebounds": stats["reboundsTotal"],
@@ -361,6 +364,7 @@ def _build_team(row, team_id, game_id, leaders_by) -> dict:
     ld = leaders_by.get((game_id, team_id))
     if ld:
         leader = {
+            "playerId": ld[GL_PERSON_ID] or None,
             "name": fix_encoding(ld[GL_PLAYER_NAME]) if ld[GL_PLAYER_NAME] else "",
             "points": ld[GL_PTS] or 0,
             "rebounds": ld[GL_REB] or 0,
@@ -463,6 +467,7 @@ async def get_daily_leaders(
                             stats = player["statistics"]
                             all_players.append(
                                 {
+                                    "playerId": player.get("personId"),
                                     "name": fix_encoding(player["name"]),
                                     "team": tricode,
                                     "points": stats["points"],
@@ -492,7 +497,12 @@ async def get_daily_leaders(
                     "label": label,
                     "value": max_vals[key],
                     "players": [
-                        {"name": p["name"], "team": p["team"]} for p in max_entries[key]
+                        {
+                            "playerId": p["playerId"],
+                            "name": p["name"],
+                            "team": p["team"],
+                        }
+                        for p in max_entries[key]
                     ],
                 }
         return {"leaders": leaders, "date": get_display_date(days_offset)}, complete
@@ -652,6 +662,10 @@ async def get_standings(league: str = Query(default="nba")):
 _SEASON_GAME_TYPES = ("2", "4", "5")
 
 
+def _cet_time(utc_iso: str) -> str:
+    return datetime.fromisoformat(utc_iso).astimezone(_TZ_CET).strftime("%H:%M")
+
+
 def _season_games(league_id: str) -> dict:
     day = (datetime.now(_TZ_CET) - timedelta(hours=10)).date()
     cache_key = f"raw_team_games_{league_id}_{day.isoformat()}"
@@ -668,9 +682,12 @@ def _season_games(league_id: str) -> dict:
         by_team: dict = {}
         for game_date in schedule["gameDates"]:
             for g in game_date["games"]:
-                if g["gameStatus"] != 3 or g["gameId"][2] not in _SEASON_GAME_TYPES:
+                if g["gameId"][2] not in _SEASON_GAME_TYPES:
                     continue
                 home, away = g["homeTeam"], g["awayTeam"]
+                final = g["gameStatus"] == 3
+                if not final and not (home["teamId"] and away["teamId"]):
+                    continue
                 entry = {
                     "date": g["gameDateEst"][:10].replace("-", "/"),
                     "home": home["teamTricode"],
@@ -687,10 +704,13 @@ def _season_games(league_id: str) -> dict:
                         "homeName": f"{home['teamCity']} {home['teamName']}",
                         "awayName": f"{away['teamCity']} {away['teamName']}",
                         "playoff": g["gameId"][2] != "2",
+                        "final": final,
+                        "time": None if final else _cet_time(g["gameDateTimeUTC"]),
                     }
                 )
-                for team in (home, away):
-                    by_team.setdefault(str(team["teamId"]), []).append(entry)
+                if final:
+                    for team in (home, away):
+                        by_team.setdefault(str(team["teamId"]), []).append(entry)
         result = {"games": games, "byTeam": by_team}
         cache.set(cache_key, result, CACHE_TTL["historical"])
         return result

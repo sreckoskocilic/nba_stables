@@ -90,6 +90,7 @@ async def get_season_highs(
         players = []
         for idx, row in enumerate(rows_regular + rows_playoffs):
             entry = {
+                "playerId": row[h["PLAYER_ID"]],
                 "name": fix_encoding(row[h["PLAYER_NAME"]]),
                 "team": row[h["TEAM_ABBREVIATION"]],
                 "matchup": game_label(row[h["GAME_DATE"]], row[h["MATCHUP"]]),
@@ -103,7 +104,7 @@ async def get_season_highs(
         cat_keys = [(key, label) for _, key, label in SEASON_HIGH_CATEGORIES]
         max_vals, max_entries = find_category_leaders(players, cat_keys)
 
-        _display_fields = {"name", "team", "matchup", "playoff"}
+        _display_fields = {"playerId", "name", "team", "matchup", "playoff"}
         highs = {}
         for _, key, label in SEASON_HIGH_CATEGORIES:
             highs[key] = {
@@ -285,6 +286,7 @@ async def get_season_leaders(league: str = Query(default="nba")):
             p = players.setdefault(
                 row[h["PLAYER_ID"]],
                 {
+                    "playerId": row[h["PLAYER_ID"]],
                     "name": fix_encoding(row[h["PLAYER_NAME"]]),
                     "team": row[h["TEAM_ABBREVIATION"]],
                     **dict.fromkeys(cols, 0),
@@ -301,7 +303,13 @@ async def get_season_leaders(league: str = Query(default="nba")):
         def ranked(pool, value):
             top = heapq.nlargest(_LEADERS_TOP_N, pool, key=value)
             return [
-                {"rank": i + 1, "name": p["name"], "team": p["team"], "value": value(p)}
+                {
+                    "rank": i + 1,
+                    "playerId": p["playerId"],
+                    "name": p["name"],
+                    "team": p["team"],
+                    "value": value(p),
+                }
                 for i, p in enumerate(top)
             ]
 

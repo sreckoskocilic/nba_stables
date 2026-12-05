@@ -500,6 +500,7 @@ class TestLeaders:
                     "teamTricode": "LAL",
                     "players": [
                         {
+                            "personId": PLAYER_ID,
                             "status": "ACTIVE",
                             "name": "LeBron James",
                             "statistics": {
@@ -550,6 +551,7 @@ class TestLeaders:
         leaders = r.json()["leaders"]
         assert leaders["points"]["value"] == 35
         assert leaders["points"]["players"][0]["name"] == "LeBron James"
+        assert leaders["points"]["players"][0]["playerId"] == PLAYER_ID
 
     def test_inactive_player_excluded(self, client):
         bs = self._bs_dict()
@@ -1249,6 +1251,7 @@ class TestTrades:
         ):
             r = client.get("/api/trades")
         assert r.json()["transactions"][0]["playerName"] == "LeBron James"
+        assert r.json()["transactions"][0]["playerId"] == PLAYER_ID
 
     def test_player_name_falls_back_to_slug(self, client):
         row = self._row(PLAYER_ID=9999999.0, PLAYER_SLUG="grant-nelson")

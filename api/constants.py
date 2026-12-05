@@ -24,6 +24,7 @@ LS_SCORE = 8
 # ScoreboardV3 game_leaders columns
 GL_GAME_ID = 0
 GL_TEAM_ID = 1
+GL_PERSON_ID = 3
 GL_PLAYER_NAME = 4
 GL_PTS = 9
 GL_REB = 10

@@ -88,6 +88,7 @@ async def get_trades():
                     "date": date_key,
                     "teamTricode": tricode,
                     "teamName": team_name,
+                    "playerId": player_id or None,
                     "playerName": player_name,
                     "type": row.get("Transaction_Type", ""),
                     "description": row.get("TRANSACTION_DESCRIPTION", ""),

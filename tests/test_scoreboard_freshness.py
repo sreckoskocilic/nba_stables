@@ -74,6 +74,7 @@ class TestStalledScoreboardFeed:
         assert game["homeTeam"]["score"] == 114
         assert game["awayTeam"]["score"] == 108
         assert game["homeTeam"]["leader"] == {
+            "playerId": 2544,
             "name": "Luka Doncic",
             "points": 49,
             "rebounds": 5,

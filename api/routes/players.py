@@ -221,11 +221,14 @@ async def get_game_players(
     return result
 
 
-def _player_box_entry(name: str, minutes: str, stats: dict, starter: bool) -> dict:
+def _player_box_entry(
+    player_id, name: str, minutes: str, stats: dict, starter: bool
+) -> dict:
     """Build a game-players row from a boxscore player's stats."""
     fgm = stats["fieldGoalsMade"]
     fga = stats["fieldGoalsAttempted"]
     return {
+        "playerId": player_id,
         "name": name,
         "starter": starter,
         "minutes": minutes,
@@ -324,11 +327,16 @@ def _game_players_from_live(game_id: str, league_id: str = "00") -> dict:
             name = fix_encoding(player["name"])
             if player["status"] != "ACTIVE":
                 team_data["inactive"].append(
-                    {"name": name, "reason": _inactive_reason(player)}
+                    {
+                        "playerId": player.get("personId"),
+                        "name": name,
+                        "reason": _inactive_reason(player),
+                    }
                 )
                 continue
             stats = player["statistics"]
             row = _player_box_entry(
+                player.get("personId"),
                 name,
                 parse_iso_minutes(stats["minutes"]),
                 stats,
@@ -407,7 +415,9 @@ def _game_players_from_v3(game_id: str) -> dict:
             f"{stats['firstName'] or ''} {stats['familyName'] or ''}".strip()
         )
         team["players"].append(
-            _player_box_entry(name, minutes, stats, bool(stats["position"]))
+            _player_box_entry(
+                stats.get("personId"), name, minutes, stats, bool(stats["position"])
+            )
         )
 
     teams = [
