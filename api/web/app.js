@@ -1288,8 +1288,10 @@ async function loadScoreboard(quiet = false) {
       content.innerHTML = emptyHtml("No Games Today", "Check back later for live games");
       return;
     }
-    const leaderCells = (leader) =>
-      leader && leader.name
+    const leaderCells = (leader, sched) =>
+      sched
+        ? '<td class="ldn"></td><td class="n"></td><td class="n"></td><td class="n"></td>'
+        : leader && leader.name
         ? `<td class="ldn">${_pLink(leader.playerId, leader.name)}</td><td class="n">${safeVal(leader.points)}</td><td class="n">${safeVal(leader.rebounds)}</td><td class="n">${safeVal(leader.assists)}</td>`
         : '<td class="ldn z">-</td><td class="n z">-</td><td class="n z">-</td><td class="n z">-</td>';
     const showRec = games.some((g) => g.homeTeam?.record || g.awayTeam?.record);
@@ -1306,11 +1308,9 @@ async function loadScoreboard(quiet = false) {
         const homeCls = decided ? (homeScore > awayScore ? "win" : "lose") : "";
         const awayCls = decided ? (awayScore > homeScore ? "win" : "lose") : "";
         const statusRaw = String(game.status ?? "");
-        const stCls = statusRaw.toLowerCase().includes("final")
-          ? "st-final"
-          : isGameScheduled(statusRaw)
-            ? "st-sched"
-            : "st-live";
+        const sched = !statusRaw.toLowerCase().includes("final") && isGameScheduled(statusRaw);
+        const stCls = sched ? "st-sched" : statusRaw.toLowerCase().includes("final") ? "st-final" : "st-live";
+        const score = (team) => (sched ? "" : safeVal(team?.score));
         const s = game.series;
         let series = "";
         if (s) {
@@ -1322,7 +1322,7 @@ async function loadScoreboard(quiet = false) {
             home >= away ? [homeTri, awayTri, home, away] : [awayTri, homeTri, away, home];
           series = `<span class="ser">${esc(leadTri)}-${esc(trailTri)} ${leadW}-${trailW}</span>`;
         }
-        return `<tbody><tr class="${homeCls} g1"><td class="stc" rowspan="2"><span class="st ${stCls}">${esc(statusRaw)}</span>${series}</td><td class="tm">${esc(game.homeTeam?.name ?? "-")}</td>${rec(game.homeTeam)}<td class="n sc">${safeVal(game.homeTeam?.score)}</td>${leaderCells(game.homeTeam?.leader)}</tr><tr class="${awayCls}"><td class="tm">${esc(game.awayTeam?.name ?? "-")}</td>${rec(game.awayTeam)}<td class="n sc">${safeVal(game.awayTeam?.score)}</td>${leaderCells(game.awayTeam?.leader)}</tr></tbody>`;
+        return `<tbody><tr class="${homeCls} g1"><td class="stc" rowspan="2"><span class="st ${stCls}">${esc(statusRaw)}</span>${series}</td><td class="tm">${esc(game.homeTeam?.name ?? "-")}</td>${rec(game.homeTeam)}<td class="n sc">${score(game.homeTeam)}</td>${leaderCells(game.homeTeam?.leader, sched)}</tr><tr class="${awayCls}"><td class="tm">${esc(game.awayTeam?.name ?? "-")}</td>${rec(game.awayTeam)}<td class="n sc">${score(game.awayTeam)}</td>${leaderCells(game.awayTeam?.leader, sched)}</tr></tbody>`;
       })
       .join("");
     content.innerHTML = `<div class="wrap"><table class="t sb"><thead><tr><th>Status</th><th>Team</th>${showRec ? '<th class="n">W-L</th>' : ""}<th class="n">Score</th><th>Leader</th><th class="n">PTS</th><th class="n">REB</th><th class="n">AST</th></tr></thead>${body}</table></div>`;

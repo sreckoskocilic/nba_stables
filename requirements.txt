@@ -1,6 +1,5 @@
 nba_api==1.12.0
-fastapi==0.165.1
-opentelemetry-api==1.45.3
+fastapi==0.165.2
 uvicorn[standard]==0.55.0
 requests[socks]==2.34.2
 curl_cffi==0.17.0
