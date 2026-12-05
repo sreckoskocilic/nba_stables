@@ -814,11 +814,10 @@ async function loadPlayerProfile() {
             const po = i < a.playoffGames;
             return `<tr${po ? ' class="pg"' : ""}><td>${esc(g.matchup)}</td><td class="n">${esc(g.minutes)}</td><td class="n">${statVal("points", g.points)}</td><td class="n">${esc(g.fg)}</td><td class="n">${esc(g.threePointers)}</td><td class="n">${esc(g.ft)}</td><td class="n">${statVal("rebounds", g.rebounds)}</td><td class="n">${statVal("assists", g.assists)}</td><td class="n">${statVal("blocks", g.blocks)}</td><td class="n">${statVal("steals", g.steals)}</td><td class="n">${esc(g.fouls)}</td></tr>`;
           })
-          .join("")}${
-          n
-            ? `<tr class="avg sa"><td><span class="sa-s">${esc(n.season)}</span><span class="m sa-g">(${esc(n.gp)} games)</span></td><td class="n m">${esc(n.minutes)}</td><td class="n hl">${esc(n.points)}</td><td class="n m sm">${pct1(n.fgPct)}</td><td class="n m sm">${pct1(n.fg3Pct)}</td><td class="n m sm">${pct1(n.ftPct)}</td><td class="n">${esc(n.rebounds)}</td><td class="n">${esc(n.assists)}</td><td class="n">${esc(n.blocks)}</td><td class="n">${esc(n.steals)}</td><td class="n m">${esc(n.fouls)}</td></tr>`
-            : ""
-        }<tr class="avg"><td class="b">Last ${played.length} Games Average</td><td class="n">${avgMinutes()}</td><td class="n hl">${avgNum("points")}</td><td class="n">${avgPairPct("fg")}</td><td class="n">${avgPairPct("threePointers")}</td><td class="n">${avgPairPct("ft")}</td><td class="n">${avgNum("rebounds")}</td><td class="n">${avgNum("assists")}</td><td class="n">${avgNum("blocks")}</td><td class="n">${avgNum("steals")}</td><td class="n">${avgNum("fouls")}</td></tr></tbody></table></div>`
+          .join("")}<tr class="avg"><td class="b">Last ${played.length} Games Average</td><td class="n">${avgMinutes()}</td><td class="n hl">${avgNum("points")}</td><td class="n">${avgPairPct("fg")}</td><td class="n">${avgPairPct("threePointers")}</td><td class="n">${avgPairPct("ft")}</td><td class="n">${avgNum("rebounds")}</td><td class="n">${avgNum("assists")}</td><td class="n">${avgNum("blocks")}</td><td class="n">${avgNum("steals")}</td><td class="n">${avgNum("fouls")}</td></tr></tbody></table></div>`
+      : "";
+    const seasonHtml = n
+      ? `<div class="sa"><div class="ch-h">${esc(n.season)} Averages</div><div class="wrap"><table class="t ps sa-t"><thead><tr><th class="n">GP</th><th class="n">MIN</th><th class="n">PTS</th><th class="n">REB</th><th class="n">AST</th><th class="n">BLK</th><th class="n">STL</th><th class="n">FG%</th><th class="n">3P%</th><th class="n">FT%</th><th class="n">PF</th></tr></thead><tbody><tr><td class="n">${esc(n.gp)}</td><td class="n">${esc(n.minutes)}</td><td class="n hl">${esc(n.points)}</td><td class="n">${esc(n.rebounds)}</td><td class="n">${esc(n.assists)}</td><td class="n">${esc(n.blocks)}</td><td class="n">${esc(n.steals)}</td><td class="n">${pct1(n.fgPct)}</td><td class="n">${pct1(n.fg3Pct)}</td><td class="n">${pct1(n.ftPct)}</td><td class="n">${esc(n.fouls)}</td></tr></tbody></table></div></div>`
       : "";
     const careerHtml = _renderProfileCareer(profile, pct1);
     const panel = (title, html, fallback) =>
@@ -826,6 +825,7 @@ async function loadPlayerProfile() {
     el.innerHTML =
       _renderProfileBio(profile, player.name) +
       _renderCareerHighs(profile) +
+      seasonHtml +
       `<div class="prof">${panel("Last 10 Games", recentHtml, "No recent games")}${panel("Career Stats", careerHtml, "No career data")}</div>`;
   } catch {
     if (player !== lastNSelectedPlayer) return;
