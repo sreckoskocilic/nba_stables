@@ -1723,8 +1723,18 @@ def _sched_game(game_id, date, home, away, status=3):
         "gameId": game_id,
         "gameDateEst": f"{date}T00:00:00Z",
         "gameStatus": status,
-        "homeTeam": {"teamId": home[0], "teamTricode": home[1], "score": home[2]},
-        "awayTeam": {"teamId": away[0], "teamTricode": away[1], "score": away[2]},
+        "homeTeam": _sched_team(*home),
+        "awayTeam": _sched_team(*away),
+    }
+
+
+def _sched_team(team_id, tricode, score):
+    return {
+        "teamId": team_id,
+        "teamTricode": tricode,
+        "teamCity": "City",
+        "teamName": tricode.title(),
+        "score": score,
     }
 
 
@@ -1799,3 +1809,92 @@ class TestTeamGames:
         ):
             r = client.get("/api/standings/5/games?league=wnba")
         assert r.json() == {"teamId": 5, "games": []}
+
+
+class TestSeasonGames:
+    def test_lists_finished_games_and_shares_cache_with_team_games(self, client):
+        schedule = {
+            "leagueSchedule": {
+                "gameDates": [
+                    {
+                        "games": [
+                            _sched_game(
+                                "0012600001",
+                                "2026-10-05",
+                                (1, "LAL", 90),
+                                (3, "GSW", 80),
+                            ),
+                            _sched_game(
+                                "0022600010",
+                                "2026-10-28",
+                                (3, "GSW", 105),
+                                (1, "LAL", 100),
+                            ),
+                            _sched_game(
+                                "0042600101",
+                                "2027-04-20",
+                                (1, "LAL", 99),
+                                (2, "BOS", 98),
+                            ),
+                            _sched_game(
+                                "0022600030",
+                                "2026-11-01",
+                                (1, "LAL", 0),
+                                (2, "BOS", 0),
+                                1,
+                            ),
+                        ]
+                    }
+                ]
+            }
+        }
+        mock = MagicMock(return_value=schedule)
+        with patch("routes.scores._fetch_live_json", mock):
+            r = client.get("/api/season/games")
+            client.get("/api/standings/1/games")
+        assert r.status_code == 200
+        assert r.json()["games"] == [
+            {
+                "date": "2026/10/28",
+                "home": "GSW",
+                "away": "LAL",
+                "homeScore": 105,
+                "awayScore": 100,
+                "gameId": "0022600010",
+                "homeId": 3,
+                "awayId": 1,
+                "homeName": "City Gsw",
+                "awayName": "City Lal",
+                "playoff": False,
+            },
+            {
+                "date": "2027/04/20",
+                "home": "LAL",
+                "away": "BOS",
+                "homeScore": 99,
+                "awayScore": 98,
+                "gameId": "0042600101",
+                "homeId": 1,
+                "awayId": 2,
+                "homeName": "City Lal",
+                "awayName": "City Bos",
+                "playoff": True,
+            },
+        ]
+        mock.assert_called_once_with("00", "scheduleLeagueV2.json", kind="staticData")
+
+    def test_wnba_uses_wnba_schedule(self, client):
+        mock = MagicMock(return_value={"leagueSchedule": {"gameDates": []}})
+        with patch("routes.scores._fetch_live_json", mock):
+            r = client.get("/api/season/games?league=wnba")
+        assert r.json() == {"games": []}
+        mock.assert_called_once_with("10", "scheduleLeagueV2.json", kind="staticData")
+
+    def test_upstream_failure_returns_500(self, client):
+        with (
+            patch("routes.scores._fetch_live_json", side_effect=RuntimeError("down")),
+            patch("helpers.stats.time.sleep"),
+            patch("helpers.decorators.log_exceptions"),
+        ):
+            r = client.get("/api/season/games")
+        assert r.status_code == 500

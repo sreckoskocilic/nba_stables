@@ -652,7 +652,7 @@ async def get_standings(league: str = Query(default="nba")):
 _SEASON_GAME_TYPES = ("2", "4", "5")
 
 
-def _team_games_by_team(league_id: str) -> dict:
+def _season_games(league_id: str) -> dict:
     day = (datetime.now(_TZ_CET) - timedelta(hours=10)).date()
     cache_key = f"raw_team_games_{league_id}_{day.isoformat()}"
     with cache.lock(cache_key):
@@ -664,6 +664,7 @@ def _team_games_by_team(league_id: str) -> dict:
                 league_id, "scheduleLeagueV2.json", kind="staticData"
             )
         )["leagueSchedule"]
+        games: list = []
         by_team: dict = {}
         for game_date in schedule["gameDates"]:
             for g in game_date["games"]:
@@ -677,10 +678,30 @@ def _team_games_by_team(league_id: str) -> dict:
                     "homeScore": home["score"],
                     "awayScore": away["score"],
                 }
+                games.append(
+                    {
+                        **entry,
+                        "gameId": g["gameId"],
+                        "homeId": home["teamId"],
+                        "awayId": away["teamId"],
+                        "homeName": f"{home['teamCity']} {home['teamName']}",
+                        "awayName": f"{away['teamCity']} {away['teamName']}",
+                        "playoff": g["gameId"][2] != "2",
+                    }
+                )
                 for team in (home, away):
                     by_team.setdefault(str(team["teamId"]), []).append(entry)
-        cache.set(cache_key, by_team, CACHE_TTL["historical"])
-        return by_team
+        result = {"games": games, "byTeam": by_team}
+        cache.set(cache_key, result, CACHE_TTL["historical"])
+        return result
+
+
+@router.get("/api/season/games")
+@route_error_handler("Failed to fetch season games")
+async def get_season_games(league: str = Query(default="nba")):
+    league_id = "10" if league == "wnba" else "00"
+    data = await asyncio.to_thread(_season_games, league_id)
+    return {"games": data["games"]}
 
 
 @router.get("/api/standings/{team_id}/games")
@@ -689,8 +710,8 @@ async def get_team_games(
     team_id: int = Path(..., gt=0), league: str = Query(default="nba")
 ):
     league_id = "10" if league == "wnba" else "00"
-    by_team = await asyncio.to_thread(_team_games_by_team, league_id)
-    return {"teamId": team_id, "games": by_team.get(str(team_id), [])}
+    data = await asyncio.to_thread(_season_games, league_id)
+    return {"teamId": team_id, "games": data["byTeam"].get(str(team_id), [])}
 
 
 def _fetch_playin_data(east_playin: list, west_playin: list, season: str) -> dict:

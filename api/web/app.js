@@ -235,6 +235,9 @@ function showView(view) {
     case "standings":
       loadStandings();
       break;
+    case "seasonGames":
+      loadSeasonGames();
+      break;
     case "injuries":
       loadInjuries();
       break;
@@ -1403,6 +1406,117 @@ function renderSeasonLeaders() {
   _alignGrid(content.querySelector(".sl-grid"));
 }
 
+let _seasonGamesData = null,
+  _sgMonth = null,
+  _sgTeam = "";
+async function loadSeasonGames(force = false) {
+  if (_seasonGamesData && !force) {
+    renderSeasonGames();
+    return;
+  }
+  const content = document.getElementById("seasonGamesContent");
+  content.innerHTML = loadingHtml("Loading games...");
+  const league = currentLeague;
+  try {
+    const response = await _fetchWithAbort("seasonGames", "/api/season/games" + leagueQuery());
+    const data = await response.json();
+    if (league !== currentLeague) return;
+    if (!response.ok) throw new Error(data.detail || "Failed to load season games");
+    _seasonGamesData = Array.isArray(data.games) ? data.games : [];
+    _buildSeasonGamesControls();
+    renderSeasonGames();
+  } catch (e) {
+    content.innerHTML = emptyHtml("Error Loading Games", esc(e.message));
+  }
+}
+function _buildSeasonGamesControls() {
+  const games = _seasonGamesData;
+  const months = [...new Set(games.map((g) => g.date.slice(0, 7)))].sort().reverse();
+  if (_sgMonth !== "all" && !months.includes(_sgMonth)) _sgMonth = months[0] || "all";
+  const label = (m) => {
+    const [y, mo] = m.split("/").map(Number);
+    return new Date(y, mo - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  };
+  const seg = document.getElementById("sgMonths");
+  seg.innerHTML = [...months.map((m) => [m, label(m)]), ["all", "Season"]]
+    .map(
+      ([key, text]) =>
+        `<button class="${key === _sgMonth ? "on" : ""}" aria-pressed="${key === _sgMonth}" data-action="setSgMonth" data-month="${escAttr(key)}">${esc(text)}</button>`,
+    )
+    .join("");
+  const teams = new Map();
+  games.forEach((g) => {
+    teams.set(String(g.homeId), g.homeName);
+    teams.set(String(g.awayId), g.awayName);
+  });
+  if (_sgTeam && !teams.has(_sgTeam)) _sgTeam = "";
+  document.getElementById("sgTeam").innerHTML =
+    '<option value="">All Teams</option>' +
+    [...teams]
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([id, name]) => `<option value="${escAttr(id)}"${id === _sgTeam ? " selected" : ""}>${esc(name)}</option>`)
+      .join("");
+}
+function setSgMonth(month) {
+  _sgMonth = month;
+  const buttons = Array.from(document.querySelectorAll("#sgMonths button"));
+  _setSegOn(buttons, buttons.find((b) => b.dataset.month === month));
+  renderSeasonGames();
+}
+function renderSeasonGames() {
+  const content = document.getElementById("seasonGamesContent");
+  if (!_seasonGamesData) return;
+  const team = _sgTeam;
+  const games = _seasonGamesData
+    .filter(
+      (g) =>
+        (_sgMonth === "all" || g.date.startsWith(_sgMonth)) &&
+        (!team || String(g.homeId) === team || String(g.awayId) === team),
+    )
+    .reverse();
+  document.getElementById("sgCount").textContent = `${games.length} Games`;
+  if (games.length === 0) {
+    content.innerHTML = emptyHtml("No Games", "No finished games for this selection");
+    return;
+  }
+  const w = (v, win) => (win ? `<span class="t-elite">${esc(v)}</span>` : esc(v));
+  content.innerHTML = `<div class="wrap"><table class="t ps sg-t"><thead><tr><th>Date</th><th>Home</th><th class="c">Score</th><th>Away</th>${team ? '<th class="c">W/L</th>' : ""}<th class="c">Box Score</th></tr></thead><tbody>${games
+    .map((g) => {
+      const hw = g.homeScore > g.awayScore;
+      const d = new Date(`${g.date.replaceAll("/", "-")}T12:00:00`).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      });
+      const won = String(g.homeId) === team ? hw : !hw;
+      const wl = team ? `<td class="c">${won ? '<span class="t-elite">W</span>' : '<span class="s-out">L</span>'}</td>` : "";
+      const gid = escAttr(g.gameId);
+      return `<tr${g.playoff ? ' class="pg"' : ""}><td class="nw">${esc(d)}</td><td class="nw">${w(g.homeName, hw)}</td><td class="c nw">${w(g.homeScore, hw)} - ${w(g.awayScore, !hw)}</td><td class="nw">${w(g.awayName, !hw)}</td>${wl}<td class="c"><button class="mini" data-action="toggleSgBox" data-game-id="${gid}" aria-expanded="false">Details</button></td></tr><tr class="tdd" id="sg-det-${gid}" hidden><td colspan="${team ? 6 : 5}"><div class="sg-box"></div></td></tr>`;
+    })
+    .join("")}</tbody></table></div>`;
+}
+async function toggleSgBox(gameId, btn) {
+  const row = document.getElementById(`sg-det-${gameId}`);
+  row.hidden = !row.hidden;
+  btn.textContent = row.hidden ? "Details" : "Hide";
+  btn.setAttribute("aria-expanded", String(!row.hidden));
+  const box = row.querySelector(".sg-box");
+  if (row.hidden || box.dataset.loaded) return;
+  box.innerHTML = loadingHtml("Loading box score...", true);
+  try {
+    const r = await _fetchWithAbort("sgBox_" + gameId, `/api/games/${encodeURIComponent(gameId)}/players`),
+      d = await r.json();
+    if (!r.ok) throw new Error(d.detail);
+    box.innerHTML = _renderTopRow(d) + `<div class="bx-teams">${d.teams.map(_renderTeamPlayers).join("")}</div>`;
+    box.dataset.loaded = "1";
+  } catch {
+    box.innerHTML = '<p class="m det-msg">Error loading box score</p>';
+  }
+}
+document.getElementById("sgTeam").addEventListener("change", (e) => {
+  _sgTeam = e.target.value;
+  renderSeasonGames();
+});
+
 let _seasonHighsData = null;
 async function loadSeasonHighs(force = false) {
   if (_seasonHighsData && !force) {
@@ -1540,6 +1654,9 @@ const _ACTIONS = {
   loadSeasonDoubles: () => loadSeasonDoubles(true),
   loadSeasonLeaders: () => loadSeasonLeaders(true),
   loadSeasonHighs: () => loadSeasonHighs(true),
+  loadSeasonGames: () => loadSeasonGames(true),
+  setSgMonth: (t) => setSgMonth(t.dataset.month),
+  toggleSgBox: (t) => toggleSgBox(t.dataset.gameId, t),
   setInjuriesView: (t) => setInjuriesView(t.dataset.inj),
   showConference: (t) => showConference(t.dataset.conference),
   showFinals: () => showFinals(),
@@ -1587,6 +1704,9 @@ function setLeague(league) {
   _seasonDoublesData = null;
   _seasonLeadersData = null;
   _seasonHighsData = null;
+  _seasonGamesData = null;
+  _sgMonth = null;
+  _sgTeam = "";
   _boxscoreDateBtns.forEach((b) => (b.hidden = false));
   _leaderDateBtns.forEach((b) => (b.hidden = false));
   _loadDateLabels();
@@ -1607,6 +1727,9 @@ function setLeague(league) {
       break;
     case "standings":
       loadStandings(true);
+      break;
+    case "seasonGames":
+      loadSeasonGames(true);
       break;
     case "playoffs":
       loadPlayoffs(true);

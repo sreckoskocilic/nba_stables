@@ -287,6 +287,11 @@ body.wnba .nba-only { display: none !important; }
 .search-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; }
 .search { position: relative; flex: 0 1 520px; min-width: 0; }
 .inp { width: 100%; height: 36px; padding: 0 12px; font: inherit; font-size: 1.125rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.sg-row { margin: 0 0 10px; }
+.sg-t { width: 100%; }
+.sg-t .tdd > td { padding: 0; }
+.sg-box { width: 0; min-width: 100%; }
+.sel { height: 28px; padding: 0 8px; font: inherit; font-size: .975rem; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 .inp::placeholder { color: var(--muted); }
 .inp:focus { outline: none; border-color: #2f5a44; box-shadow: 0 0 0 2px rgba(62, 207, 142, .12); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -494,7 +499,7 @@ tr.pg > td { background: rgba(201, 214, 154, .16); }
 <button class="btn help-btn" id="helpBtn" aria-expanded="false" aria-controls="help">Help</button>
 </header>
 <aside class="side" aria-label="Explorer">
-<ul class="tree"><li class="folder"><div class="frow"><span class="chev">▾</span>today/</div><ul><li><button class="row on" data-view="scoreboard" aria-current="page"><span class="ico f-today"></span>Live Scoreboard</button></li><li><button class="row" data-view="boxscores"><span class="ico f-today"></span>Box Scores</button></li><li><button class="row" data-view="leaders"><span class="ico f-today"></span>Daily Leaders</button></li><li><button class="row" data-view="tracker"><span class="ico f-today"></span>Player Tracker</button></li></ul></li><li class="folder"><div class="frow"><span class="chev">▾</span>season/</div><ul><li><button class="row" data-view="standings"><span class="ico f-season"></span>Standings</button></li><li><button class="row" data-view="playoffs"><span class="ico f-season"></span>Playoffs</button></li><li><button class="row" data-view="seasonLeaders"><span class="ico f-season"></span>Season Leaders</button></li><li><button class="row" data-view="seasonDoubles"><span class="ico f-season"></span>Doubles &amp; Triples</button></li><li><button class="row" data-view="seasonHighs"><span class="ico f-season"></span>Season Highs</button></li></ul></li><li class="folder"><div class="frow"><span class="chev">▾</span>players/</div><ul><li><button class="row" data-view="lastngames"><span class="ico f-players"></span>Player Profile</button></li><li><button class="row nba-only" data-view="injuries"><span class="ico f-players"></span>Injuries</button></li><li><button class="row nba-only" data-view="trades"><span class="ico f-players"></span>Trades</button></li></ul></li></ul>
+<ul class="tree"><li class="folder"><div class="frow"><span class="chev">▾</span>today/</div><ul><li><button class="row on" data-view="scoreboard" aria-current="page"><span class="ico f-today"></span>Live Scoreboard</button></li><li><button class="row" data-view="boxscores"><span class="ico f-today"></span>Box Scores</button></li><li><button class="row" data-view="leaders"><span class="ico f-today"></span>Daily Leaders</button></li><li><button class="row" data-view="tracker"><span class="ico f-today"></span>Player Tracker</button></li></ul></li><li class="folder"><div class="frow"><span class="chev">▾</span>season/</div><ul><li><button class="row" data-view="standings"><span class="ico f-season"></span>Standings</button></li><li><button class="row" data-view="seasonGames"><span class="ico f-season"></span>Season Games</button></li><li><button class="row" data-view="playoffs"><span class="ico f-season"></span>Playoffs</button></li><li><button class="row" data-view="seasonLeaders"><span class="ico f-season"></span>Season Leaders</button></li><li><button class="row" data-view="seasonDoubles"><span class="ico f-season"></span>Doubles &amp; Triples</button></li><li><button class="row" data-view="seasonHighs"><span class="ico f-season"></span>Season Highs</button></li></ul></li><li class="folder"><div class="frow"><span class="chev">▾</span>players/</div><ul><li><button class="row" data-view="lastngames"><span class="ico f-players"></span>Player Profile</button></li><li><button class="row nba-only" data-view="injuries"><span class="ico f-players"></span>Injuries</button></li><li><button class="row nba-only" data-view="trades"><span class="ico f-players"></span>Trades</button></li></ul></li></ul>
 <div class="side-foot">
 <p>© 2026 NBA Stables. Not affiliated with the NBA or WNBA.</p>
 <p class="legal"><a href="/web/about.html">About</a><a href="/web/privacy.html">Privacy</a><a href="/web/terms.html">Terms</a></p>
@@ -530,6 +535,12 @@ tr.pg > td { background: rgba(201, 214, 154, .16); }
 <section class="view" id="v-standings">
 <div class="vh"><h1>Standings</h1><button class="btn" data-action="loadStandings" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button></div>
 <div id="standingsContent"><div class="loading"><span class="spin"></span>Loading standings...</div></div>
+</section>
+
+<section class="view" id="v-seasonGames">
+<div class="vh"><h1>Season Games</h1><span class="badge-s" id="sgCount"></span><button class="btn" data-action="loadSeasonGames" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><select class="sel" id="sgTeam" aria-label="Team"><option value="">All Teams</option></select></div>
+<div class="sg-row"><div class="seg" id="sgMonths" role="group" aria-label="Month"></div></div>
+<div id="seasonGamesContent"><div class="loading"><span class="spin"></span>Loading games...</div></div>
 </section>
 
 <section class="view" id="v-injuries">
@@ -590,7 +601,7 @@ tr.pg > td { background: rgba(201, 214, 154, .16); }
 <div class="fl-h">Row marks</div>
 <p><span class="mk mk-po"></span>Standings: playoff seeds 1–6 <span class="m">(WNBA 1–8)</span><br>
 <span class="mk mk-pi"></span>Standings: play-in seeds 7–10<br>
-<span class="mk mk-pg"></span>Playoff games (Player Profile, Season Highs)</p>
+<span class="mk mk-pg"></span>Playoff games (Player Profile, Season Highs, Season Games)</p>
 <div class="fl-h">Injuries</div>
 <p><span class="s-gtd b">GTD</span> Game Time Decision · <span class="s-out b">OUT</span> Season · <span class="s-date b">Feb 1</span> Return date</p>
 <div class="fl-h">Doubles &amp; Triples</div>
