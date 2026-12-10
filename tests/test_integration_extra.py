@@ -1641,15 +1641,17 @@ class TestSeasonLeaders:
             # traded: two rows summed -> 10 GP, 250 PTS
             _leaders_row(2, "Traded", "LAL", 4, 40, 100, 100),
             _leaders_row(2, "Traded", "BOS", 6, 60, 100, 150),
-            # 6 GP < 70% of 10 -> not qualified despite 40 PPG
-            _leaders_row(3, "Rookie", "SAS", 6, 90, 150, 240),
+            # 4 GP < 50% of 10 -> not qualified despite 40 PPG
+            _leaders_row(3, "Rookie", "SAS", 4, 60, 100, 160),
+            _leaders_row(4, "Half", "DEN", 5, 40, 80, 100),
         ]
         body = self._get(client, rows)
-        assert body["minGames"] == 7
+        assert body["minGames"] == 5
         points = next(c for c in body["categories"] if c["key"] == "points")
         assert [(p["playerId"], p["name"], p["value"]) for p in points["players"]] == [
             (1, "Star", 30.0),
             (2, "Traded", 25.0),
+            (4, "Half", 20.0),
         ]
         assert points["short"] == "PPG"
 
