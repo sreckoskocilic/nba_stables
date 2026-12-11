@@ -7,6 +7,10 @@ let _league = localStorage.getItem("widget_league") || "nba";
 let tracked = safeParse(localStorage.getItem("widget_tracked_" + _league), []);
 let refreshTimer = null;
 let _prevVals = {};
+let _stats = [];
+let _changed = new Set();
+let _checked = new Set();
+let _loadSeq = 0;
 const _pins = safeParse(localStorage.getItem("pinnedStats"), {});
 function _pinCls(pid, stat) { return _pins[pid + "_" + stat] ? " stat-pinned" : ""; }
 function _togglePin(pid, stat) {
@@ -18,7 +22,6 @@ function _leagueP() { return _league === "wnba" ? "&league=wnba" : ""; }
 
 const $search = document.getElementById("search");
 const $results = document.getElementById("results");
-const $chips = document.getElementById("chips");
 const $content = document.getElementById("content");
 const $loadBtn = document.getElementById("loadBtn");
 const $status = document.getElementById("status");
@@ -26,122 +29,169 @@ const $autoRefresh = document.getElementById("autoRefresh");
 
 function save() { localStorage.setItem("widget_tracked_" + _league, JSON.stringify(tracked)); }
 
-function renderChips() {
-    $chips.innerHTML = tracked.map(p =>
-        `<span class="chip">${esc(p.name)} <span class="chip-x" data-id="${p.id}">&times;</span></span>`
-    ).join("");
-    $loadBtn.disabled = tracked.length === 0;
+const STAT_COLS = [
+    ["min", "MIN", "minutes"], ["pts", "PTS", "points"], ["fg", "FG", "fg"], ["3pt", "3 PT", "threePointers"],
+    ["ft", "FT", "ft"], ["reb", "REB", "rebounds"], ["ast", "AST", "assists"], ["blk", "BLK", "blocks"],
+    ["stl", "STL", "steals"], ["pf", "PF", "fouls"],
+];
+const EMPTY_HTML = $content.innerHTML;
+
+function _rmCell(p) {
+    return `<td class="rm-col"><button class="rm" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">&times;</button></td>`;
 }
 
-$chips.addEventListener("click", e => {
-    const x = e.target.closest(".chip-x");
-    if (!x) return;
-    tracked = tracked.filter(p => p.id !== parseInt(x.dataset.id));
-    save(); renderChips();
-    if (!tracked.length) stopRefresh();
+function _statsRow(p) {
+    const cells = STAT_COLS.map(([stat, , field]) => {
+        const changed = _changed.has(p.id + "_" + stat) ? " stat-changed" : "";
+        return `<td data-pid="${p.id}" data-stat="${stat}" class="${sc(field, p[field])}${_pinCls(p.id, stat)}${changed}">${p[field]}</td>`;
+    }).join("");
+    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td><td>${esc(p.team)}</td>${cells}</tr>`;
+}
+
+function _idleRow(p) {
+    return `<tr class="idle">${_rmCell(p)}<td class="name">${esc(p.name)}</td><td colspan="${STAT_COLS.length + 1}">${_checked.has(p.id) ? "No live stats" : ""}</td></tr>`;
+}
+
+function render() {
+    $loadBtn.disabled = tracked.length === 0;
+    if (!tracked.length) { $content.innerHTML = EMPTY_HTML; return; }
+    const active = _stats.filter(s => tracked.some(t => t.id === s.id));
+    const idle = tracked.filter(t => !active.some(s => s.id === t.id));
+    $content.innerHTML = `<table>
+        <thead><tr><th class="rm-col"></th><th>Player</th><th>Team</th>${STAT_COLS.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead>
+        <tbody>${active.map(_statsRow).join("")}${idle.map(_idleRow).join("")}</tbody></table>`;
+}
+
+function clearStatus() {
+    $status.textContent = "";
+    $status.className = "status";
+}
+
+$content.addEventListener("click", e => {
+    const rm = e.target.closest(".rm");
+    if (rm) {
+        tracked = tracked.filter(p => p.id !== parseInt(rm.dataset.id));
+        save(); render();
+        if (!tracked.length) { _loadSeq++; stopRefresh(); clearStatus(); }
+        return;
+    }
+    const td = e.target.closest("td[data-stat]");
+    if (!td) return;
+    _togglePin(td.dataset.pid, td.dataset.stat);
+    td.classList.toggle("stat-pinned");
 });
 
 let searchTimeout;
+let _resultsFor = "";
+let _activeIdx = -1;
+
+function closeResults() {
+    $results.classList.remove("open");
+    _activeIdx = -1;
+}
+
+function showResults(q, html) {
+    if ($search.value.trim() !== q) return;
+    $results.innerHTML = html;
+    $results.scrollTop = 0;
+    $results.classList.add("open");
+    _resultsFor = q;
+    _activeIdx = -1;
+}
+
+function addPlayer(item) {
+    if (!item) return;
+    const id = parseInt(item.dataset.id);
+    $search.value = "";
+    closeResults();
+    if (tracked.some(t => t.id === id)) return;
+    tracked.push({ id, name: item.dataset.name });
+    save(); render();
+    loadStats();
+}
+
 $search.addEventListener("input", () => {
     clearTimeout(searchTimeout);
     const q = $search.value.trim();
-    if (q.length < 2) { $results.classList.remove("open"); return; }
+    if (q.length < 2) { closeResults(); return; }
+    const league = _league;
     searchTimeout = setTimeout(async () => {
+        let html;
         try {
             const r = await fetch(`/api/players/search?q=${encodeURIComponent(q)}${_leagueP()}`);
             if (!r.ok) throw new Error();
             const data = await r.json();
-            const matches = data.players.filter(p => !tracked.some(t => t.id === p.id));
-            if (!matches.length) {
-                $results.innerHTML = '<div class="search-result">No players found</div>';
-                $results.classList.add("open");
-                return;
-            }
-            $results.innerHTML = matches.map(p =>
+            html = data.players.filter(p => !tracked.some(t => t.id === p.id)).map(p =>
                 `<div class="search-result" data-id="${p.id}" data-name="${esc(p.name)}">${esc(p.name)}<span>ID: ${p.id}</span></div>`
-            ).join("");
-            $results.classList.add("open");
+            ).join("") || '<div class="search-result">No players found</div>';
         } catch {
-            $results.innerHTML = '<div class="search-result">Search error</div>';
-            $results.classList.add("open");
+            html = '<div class="search-result">Search error</div>';
         }
+        if (league === _league) showResults(q, html);
     }, 300);
 });
 
+$search.addEventListener("keydown", e => {
+    const open = $results.classList.contains("open");
+    const items = $results.querySelectorAll(".search-result[data-id]");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!open || !items.length) return;
+        items[_activeIdx]?.classList.remove("active");
+        _activeIdx = e.key === "ArrowDown" ? Math.min(_activeIdx + 1, items.length - 1) : Math.max(_activeIdx - 1, 0);
+        items[_activeIdx].classList.add("active");
+        items[_activeIdx].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (open && _resultsFor === $search.value.trim()) addPlayer(items[Math.max(_activeIdx, 0)]);
+    } else if (e.key === "Escape") closeResults();
+});
+
 $results.addEventListener("click", e => {
-    const r = e.target.closest(".search-result");
-    if (!r) return;
-    tracked.push({ id: parseInt(r.dataset.id), name: r.dataset.name });
-    save(); renderChips();
-    $search.value = "";
-    $results.classList.remove("open");
+    addPlayer(e.target.closest(".search-result[data-id]"));
+    $search.focus();
 });
 
 document.addEventListener("click", e => {
-    if (!e.target.closest(".search-wrap")) $results.classList.remove("open");
+    if (!e.target.closest(".search-wrap")) closeResults();
 });
 
 $loadBtn.addEventListener("click", () => loadStats());
 
 async function loadStats() {
     if (!tracked.length) return;
+    const seq = ++_loadSeq;
     $status.textContent = "Loading...";
     $status.className = "status";
     try {
-        const ids = tracked.map(p => p.id).join(",");
-        const r = await fetch(`/api/players/stats?ids=${ids}${_leagueP()}`);
+        const requested = tracked.map(p => p.id);
+        const r = await fetch(`/api/players/stats?ids=${requested.join(",")}${_leagueP()}`);
         const data = await r.json();
+        if (seq !== _loadSeq) return;
         if (!r.ok) throw new Error(data.detail || "Failed to load stats");
-        if (!data.players.length) {
-            $content.innerHTML = `<div class="empty"><div class="empty-icon">&#128564;</div><div class="empty-title">No Active Games</div><p>Selected players don't have games in progress</p></div>`;
-            $status.textContent = "No games";
-            $status.className = "status";
-            scheduleRefresh();
-            return;
-        }
-        $content.innerHTML = `<table>
-            <thead><tr>
-                <th>Player</th><th>Team</th><th>MIN</th><th>PTS</th>
-                <th>FG</th><th>3 PT</th><th>FT</th><th>REB</th>
-                <th>AST</th><th>BLK</th><th>STL</th><th>PF</th>
-            </tr></thead>
-            <tbody>${data.players.map(p => `<tr>
-                <td>${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td>
-                <td>${esc(p.team)}</td>
-                <td data-pid="${p.id}" data-stat="min" class="${_pinCls(p.id,"min")}">${p.minutes}</td>
-                <td data-pid="${p.id}" data-stat="pts" class="${sc("points",p.points)}${_pinCls(p.id,"pts")}">${p.points}</td>
-                <td data-pid="${p.id}" data-stat="fg" class="${_pinCls(p.id,"fg")}">${p.fg}</td>
-                <td data-pid="${p.id}" data-stat="3pt" class="${_pinCls(p.id,"3pt")}">${p.threePointers}</td>
-                <td data-pid="${p.id}" data-stat="ft" class="${_pinCls(p.id,"ft")}">${p.ft}</td>
-                <td data-pid="${p.id}" data-stat="reb" class="${sc("rebounds",p.rebounds)}${_pinCls(p.id,"reb")}">${p.rebounds}</td>
-                <td data-pid="${p.id}" data-stat="ast" class="${sc("assists",p.assists)}${_pinCls(p.id,"ast")}">${p.assists}</td>
-                <td data-pid="${p.id}" data-stat="blk" class="${sc("blocks",p.blocks)}${_pinCls(p.id,"blk")}">${p.blocks}</td>
-                <td data-pid="${p.id}" data-stat="stl" class="${sc("steals",p.steals)}${_pinCls(p.id,"stl")}">${p.steals}</td>
-                <td data-pid="${p.id}" data-stat="pf" class="${_pinCls(p.id,"pf")}">${p.fouls}</td>
-            </tr>`).join("")}</tbody></table>`;
+        _stats = data.players;
+        _checked = new Set(requested);
         const vals = {};
-        $content.querySelectorAll("td[data-stat]").forEach(td => {
-            const k = td.dataset.pid + "_" + td.dataset.stat;
-            vals[k] = td.textContent.split("/")[0];
-            if (k in _prevVals && _prevVals[k] !== vals[k]) td.classList.add("stat-changed");
-        });
+        _changed = new Set();
+        _stats.forEach(p => STAT_COLS.forEach(([stat, , field]) => {
+            const k = p.id + "_" + stat;
+            vals[k] = String(p[field]).split("/")[0];
+            if (k in _prevVals && _prevVals[k] !== vals[k]) _changed.add(k);
+        }));
         _prevVals = vals;
-        $content.querySelector("table").addEventListener("click", e => {
-            const td = e.target.closest("td[data-stat]");
-            if (!td) return;
-            _togglePin(td.dataset.pid, td.dataset.stat);
-            td.classList.toggle("stat-pinned");
-        });
-        const now = new Date().toLocaleTimeString("en-US", { hour:"2-digit", minute:"2-digit", second:"2-digit" });
-        $status.textContent = `Updated ${now}`;
-        $status.className = "status live";
-        scheduleRefresh();
+        render();
+        if (_stats.length) {
+            const now = new Date().toLocaleTimeString("en-US", { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+            $status.textContent = `Updated ${now}`;
+            $status.className = "status live";
+        } else {
+            $status.textContent = "No games";
+        }
     } catch (e) {
-        $content.innerHTML = `<div class="empty"><div class="empty-icon">&#9888;</div><div class="empty-title">Error</div><p>${esc(e.message)}</p></div>`;
-        $status.textContent = "Error";
-        $status.className = "status";
-        scheduleRefresh();
+        if (seq !== _loadSeq) return;
+        $status.textContent = `Error: ${e.message}`;
     }
+    scheduleRefresh();
 }
 
 function scheduleRefresh() {
@@ -165,19 +215,22 @@ document.getElementById("leagueToggle").addEventListener("click", e => {
     document.querySelectorAll(".league-btn").forEach(b => b.classList.toggle("active", b === btn));
     stopRefresh();
     tracked = safeParse(localStorage.getItem("widget_tracked_" + _league), []);
+    _loadSeq++;
+    _stats = [];
+    _checked = new Set();
+    clearStatus();
     $search.value = "";
-    $results.classList.remove("open");
-    renderChips();
-    if (tracked.length) loadStats();
-    else $content.innerHTML = `<div class="empty"><div class="empty-icon">&#127942;</div><div class="empty-title">Track Players</div><p>Search and select players to see live stats</p></div>`;
+    closeResults();
+    render();
+    loadStats();
 });
 
 (function initLeagueToggle() {
     document.querySelectorAll(".league-btn").forEach(b => b.classList.toggle("active", b.dataset.league === _league));
 })();
 
-renderChips();
-if (tracked.length) loadStats();
+render();
+loadStats();
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker
