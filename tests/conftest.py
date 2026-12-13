@@ -273,6 +273,7 @@ def make_live_game(**kw):
         "gameId": GAME_ID,
         "gameStatus": 3,
         "gameStatusText": "Final",
+        "gameTimeUTC": "2999-01-01T00:00:00Z",
         "homeTeam": {
             "teamCity": "Los Angeles",
             "teamName": "Lakers",

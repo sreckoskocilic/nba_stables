@@ -77,6 +77,7 @@ from helpers.stats import (
     live_clock_seconds,
     live_status_text,
     scoreboard_date,
+    tip_off_passed,
     unfinished_game_ids,
     with_retry,
 )
@@ -196,18 +197,15 @@ async def get_scoreboard(league: str = Query(default="nba")):
             }, False
         games = _scoreboard_from_v3(sb)
         try:
-            live_raw = get_cached_scoreboard(league_id=league_id)
+            live_raw = _refresh_live_games(
+                get_cached_scoreboard(league_id=league_id), league_id
+            )
             started_ids = {g["gameId"] for g in live_raw if g["gameStatus"] >= 2}
         except Exception:  # pragma: no cover
             started_ids = set()
         if started_ids:
             try:
-                live_by_id = {
-                    g["gameId"]: g
-                    for g in _scoreboard_from_live(
-                        _refresh_live_games(live_raw, league_id)
-                    )
-                }
+                live_by_id = {g["gameId"]: g for g in _scoreboard_from_live(live_raw)}
             except Exception as ex:  # pragma: no cover
                 log_exceptions(ex, "scoreboard_live_merge")
                 live_by_id = {}
@@ -285,7 +283,7 @@ def _with_box_progress(game: dict, box: dict) -> dict:
 
 
 def _fresher_live_game(game: dict, league_id: str) -> dict:
-    if game["gameStatus"] != 2:
+    if game["gameStatus"] != 2 and not tip_off_passed(game):
         return game
     try:
         box = get_cached_live_boxscore(game["gameId"], league_id=league_id)["game"]

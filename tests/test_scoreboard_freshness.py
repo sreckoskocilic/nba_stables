@@ -128,6 +128,23 @@ class TestStalledScoreboardFeed:
         assert game["status"] == "Q4 0:50"
         assert game["homeTeam"]["leader"]["name"] == "LeBron James"
 
+    def test_scheduled_past_tip_off_uses_started_box(self, client):
+        due = make_live_game(
+            gameStatus=1,
+            gameStatusText="10:00 pm ET",
+            gameTimeUTC="2020-01-01T03:00:00Z",
+        )
+        started = box(status="Q1 9:19", clock="PT09M19.00S", period=1, home=10, away=2)
+        game, _ = scoreboard(client, due, {"return_value": started})
+        assert game["status"] == "Q1 9:19"
+        assert game["homeTeam"]["score"] == 10
+
+    def test_scheduled_before_tip_off_skips_box_fetch(self, client):
+        upcoming = make_live_game(gameStatus=1, gameStatusText="10:00 pm ET")
+        game, fetch = scoreboard(client, upcoming, {"return_value": box()})
+        assert game["status"].endswith("CET")
+        fetch.assert_not_called()
+
     def test_slow_box_keeps_scoreboard(self):
         games = [stuck_game()]
         with (

@@ -2,7 +2,7 @@ import re
 import threading
 import time
 import unicodedata
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -440,12 +440,30 @@ def _scoreboard_v3_or_none(days_offset: int, league_id: str) -> dict | None:
         return None
 
 
+def tip_off_passed(game: dict) -> bool:
+    now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return game["gameStatus"] == STATUS_SCHEDULED and game["gameTimeUTC"] <= now
+
+
+def _box_started(game: dict, league_id: str) -> bool:
+    try:
+        box = get_cached_live_boxscore(game["gameId"], league_id=league_id)
+        return box["game"]["gameStatus"] > STATUS_SCHEDULED
+    except Exception as ex:
+        log_exceptions(ex, f"live_box_started game_id={game['gameId']}")
+        return False
+
+
 def _live_started_games_today(league_id: str) -> list:
     day = _today_et().strftime("%Y%m%d")
     return [
         g
         for g in get_cached_scoreboard(league_id)
-        if g["gameStatus"] > STATUS_SCHEDULED and g.get("gameCode", "").startswith(day)
+        if g.get("gameCode", "").startswith(day)
+        and (
+            g["gameStatus"] > STATUS_SCHEDULED
+            or (tip_off_passed(g) and _box_started(g, league_id))
+        )
     ]
 
 

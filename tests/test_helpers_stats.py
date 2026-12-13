@@ -456,6 +456,39 @@ class TestTodayLiveMerge:
         log.assert_called_once()
 
 
+class TestDueScheduledGame:
+    def _games_list(self, box):
+        from conftest import make_live_game
+
+        due = make_live_game(
+            gameStatus=1,
+            gameCode="20261008/BOSLAL",
+            gameTimeUTC="2020-01-01T00:00:00Z",
+        )
+        with (
+            patch(
+                "helpers.stats.get_cached_scoreboard_v3", side_effect=Exception("down")
+            ),
+            patch("helpers.stats.get_cached_scoreboard", return_value=[due]),
+            patch("helpers.stats._today_et", return_value=date(2026, 10, 8)),
+            patch("helpers.stats.get_cached_live_boxscore", **box),
+            patch("helpers.stats.log_exceptions"),
+        ):
+            return get_games_list(0)
+
+    def test_included_when_box_started(self):
+        from conftest import GAME_ID
+
+        box = {"game": {"gameStatus": 2}}
+        assert self._games_list({"return_value": box}) == [GAME_ID]
+
+    def test_excluded_while_box_still_scheduled(self):
+        assert self._games_list({"return_value": {"game": {"gameStatus": 1}}}) == []
+
+    def test_excluded_when_box_fails(self):
+        assert self._games_list({"side_effect": Exception("404")}) == []
+
+
 class TestGetGamesList:
     def _call(self, games_data, days_offset=1):
         sb = _scoreboard_mock(games_data)
