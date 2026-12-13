@@ -390,9 +390,70 @@ class TestTodayLiveFallback:
             ]
         }
 
+    def test_today_raises_when_live_also_fails(self):
+        with (
+            self._patched(),
+            patch("helpers.stats.get_cached_scoreboard", side_effect=Exception("cdn")),
+            pytest.raises(Exception, match="cdn"),
+        ):
+            get_games_list(0)
+
     def test_past_days_still_raise(self):
         with self._patched(), pytest.raises(Exception, match="down"):
             get_games_list(1)
+
+
+class TestTodayLiveMerge:
+    def _patched(self, live):
+        from contextlib import ExitStack
+
+        from conftest import GAME_ID
+
+        sb = {
+            "game_header": [_game_row("001", 2), _game_row(GAME_ID, 1)],
+            "game_leaders": [_leader_row("001", 101, "Player A", 30, 10, 5)],
+        }
+        stack = ExitStack()
+        stack.enter_context(
+            patch("helpers.stats.get_cached_scoreboard_v3", return_value=sb)
+        )
+        stack.enter_context(patch("helpers.stats.get_cached_scoreboard", **live))
+        stack.enter_context(
+            patch("helpers.stats._today_et", return_value=date(2026, 10, 8))
+        )
+        return stack
+
+    def _live(self):
+        from conftest import make_live_game
+
+        return {"return_value": [make_live_game(gameCode="20261008/BOSLAL")]}
+
+    def test_games_list_adds_live_started_game(self):
+        from conftest import GAME_ID
+
+        with self._patched(self._live()):
+            assert sorted(get_games_list(0)) == sorted(["001", GAME_ID])
+
+    def test_leaders_list_adds_live_started_game(self):
+        from conftest import GAME_ID, TEAM_ID_BOS, TEAM_ID_LAL
+
+        with self._patched(self._live()):
+            result = get_games_leaders_list(0)
+        assert result == {
+            "001": [["Player A", 30, 10, 5, 101, 7]],
+            GAME_ID: [
+                ["LeBron James", 28, 8, 6, TEAM_ID_LAL, 2544],
+                ["Jayson Tatum", 32, 9, 4, TEAM_ID_BOS, 1628369],
+            ],
+        }
+
+    def test_live_failure_keeps_v3_games(self):
+        with (
+            self._patched({"side_effect": Exception("cdn down")}),
+            patch("helpers.stats.log_exceptions") as log,
+        ):
+            assert get_games_list(0) == ["001"]
+        log.assert_called_once()
 
 
 class TestGetGamesList:

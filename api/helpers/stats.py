@@ -449,55 +449,70 @@ def _live_started_games_today(league_id: str) -> list:
     ]
 
 
+def _live_started_today(days_offset: int, league_id: str, sb: dict | None) -> list:
+    if days_offset != 0:
+        return []
+    try:
+        return _live_started_games_today(league_id)
+    except Exception as ex:
+        if sb is None:
+            raise
+        log_exceptions(ex, "live_scoreboard_today")
+        return []
+
+
+def _live_leaders(g: dict) -> list:
+    return [
+        [
+            fix_encoding(ld["name"] or ""),
+            ld["points"],
+            ld["rebounds"],
+            ld["assists"],
+            g[f"{side}Team"]["teamId"],
+            ld.get("personId"),
+        ]
+        for side in ("home", "away")
+        for ld in [g["gameLeaders"][f"{side}Leaders"]]
+    ]
+
+
 def get_games_list(days_offset: int = 1, league_id: str = "00") -> list:
     sb = _scoreboard_v3_or_none(days_offset, league_id)
-    if sb is None:
-        return [g["gameId"] for g in _live_started_games_today(league_id)]
-    return list(
-        {
+    ids = set()
+    if sb is not None:
+        ids = {
             g[GH_GAME_ID]
             for g in sb["game_header"]
             if g[GH_GAME_STATUS] > STATUS_SCHEDULED
         }
-    )
+    ids.update(g["gameId"] for g in _live_started_today(days_offset, league_id, sb))
+    return list(ids)
 
 
 def get_games_leaders_list(days_offset: int = 1, league_id: str = "00") -> dict:
     sb = _scoreboard_v3_or_none(days_offset, league_id)
-    if sb is None:
-        return {
-            g["gameId"]: [
-                [
-                    fix_encoding(ld["name"] or ""),
-                    ld["points"],
-                    ld["rebounds"],
-                    ld["assists"],
-                    g[f"{side}Team"]["teamId"],
-                    ld.get("personId"),
-                ]
-                for side in ("home", "away")
-                for ld in [g["gameLeaders"][f"{side}Leaders"]]
-            ]
-            for g in _live_started_games_today(league_id)
+    g_dict: dict = {}
+    if sb is not None:
+        g_dict = {
+            g[GH_GAME_ID]: []
+            for g in sb["game_header"]
+            if g[GH_GAME_STATUS] > STATUS_SCHEDULED
         }
-    g_dict = {
-        g[GH_GAME_ID]: []
-        for g in sb["game_header"]
-        if g[GH_GAME_STATUS] > STATUS_SCHEDULED
-    }
-    for ld in sb["game_leaders"]:
-        game_id = ld[GL_GAME_ID]
-        if game_id in g_dict:
-            g_dict[game_id].append(
-                [
-                    fix_encoding(ld[GL_PLAYER_NAME]),
-                    ld[GL_PTS],
-                    ld[GL_REB],
-                    ld[GL_AST],
-                    ld[GL_TEAM_ID],
-                    ld[GL_PERSON_ID],
-                ]
-            )
+        for ld in sb["game_leaders"]:
+            game_id = ld[GL_GAME_ID]
+            if game_id in g_dict:
+                g_dict[game_id].append(
+                    [
+                        fix_encoding(ld[GL_PLAYER_NAME]),
+                        ld[GL_PTS],
+                        ld[GL_REB],
+                        ld[GL_AST],
+                        ld[GL_TEAM_ID],
+                        ld[GL_PERSON_ID],
+                    ]
+                )
+    for g in _live_started_today(days_offset, league_id, sb):
+        g_dict.setdefault(g["gameId"], _live_leaders(g))
     return g_dict
 
 
