@@ -1698,11 +1698,11 @@ class TestSeasonLeaders:
         assert mock.call_count == 2
 
 
-def _sched_game(game_id, date, home, away, status=3):
+def _sched_game(game_id, date, home, away, status=3, utc=None):
     return {
         "gameId": game_id,
         "gameDateEst": f"{date}T00:00:00Z",
-        "gameDateTimeUTC": f"{date}T19:00:00Z",
+        "gameDateTimeUTC": utc or f"{date}T19:00:00Z",
         "gameStatus": status,
         "homeTeam": _sched_team(*home),
         "awayTeam": _sched_team(*away),
@@ -1810,6 +1810,7 @@ class TestSeasonGames:
                                 "2026-10-28",
                                 (3, "GSW", 105),
                                 (1, "LAL", 100),
+                                utc="2026-10-29T02:30:00Z",
                             ),
                             _sched_game(
                                 "0042600101",
@@ -1823,6 +1824,14 @@ class TestSeasonGames:
                                 (1, "LAL", 0),
                                 (2, "BOS", 0),
                                 1,
+                            ),
+                            _sched_game(
+                                "0022600040",
+                                "2026-12-12",
+                                (4, "WAS", 0),
+                                (5, "CHA", 0),
+                                2,
+                                utc="2026-12-13T00:00:00Z",
                             ),
                             _sched_game(
                                 "0042600201",
@@ -1839,11 +1848,11 @@ class TestSeasonGames:
         mock = MagicMock(return_value=schedule)
         with patch("routes.scores._fetch_live_json", mock):
             r = client.get("/api/season/games")
-            client.get("/api/standings/1/games")
+            team = client.get("/api/standings/1/games")
         assert r.status_code == 200
         assert r.json()["games"] == [
             {
-                "date": "2026/10/28",
+                "date": "2026/10/29",
                 "home": "GSW",
                 "away": "LAL",
                 "homeScore": 105,
@@ -1887,7 +1896,23 @@ class TestSeasonGames:
                 "final": False,
                 "time": "20:00",
             },
+            {
+                "date": "2026/12/13",
+                "home": "WAS",
+                "away": "CHA",
+                "homeScore": 0,
+                "awayScore": 0,
+                "gameId": "0022600040",
+                "homeId": 4,
+                "awayId": 5,
+                "homeName": "City Was",
+                "awayName": "City Cha",
+                "playoff": False,
+                "final": False,
+                "time": "01:00",
+            },
         ]
+        assert team.json()["games"][0]["date"] == "2026/10/28"
         mock.assert_called_once_with("00", "scheduleLeagueV2.json", kind="staticData")
 
     def test_wnba_uses_wnba_schedule(self, client):

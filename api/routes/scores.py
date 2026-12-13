@@ -645,8 +645,9 @@ async def get_standings(league: str = Query(default="nba")):
 _SEASON_GAME_TYPES = ("2", "4", "5")
 
 
-def _cet_time(utc_iso: str) -> str:
-    return datetime.fromisoformat(utc_iso).astimezone(_TZ_CET).strftime("%H:%M")
+def _cet_start(utc_iso: str) -> tuple[str, str]:
+    start = datetime.fromisoformat(utc_iso).astimezone(_TZ_CET)
+    return start.strftime("%Y/%m/%d"), start.strftime("%H:%M")
 
 
 def _season_games(league_id: str) -> dict:
@@ -678,9 +679,11 @@ def _season_games(league_id: str) -> dict:
                     "homeScore": home["score"],
                     "awayScore": away["score"],
                 }
+                date, time = _cet_start(g["gameDateTimeUTC"])
                 games.append(
                     {
                         **entry,
+                        "date": date,
                         "gameId": g["gameId"],
                         "homeId": home["teamId"],
                         "awayId": away["teamId"],
@@ -688,7 +691,7 @@ def _season_games(league_id: str) -> dict:
                         "awayName": f"{away['teamCity']} {away['teamName']}",
                         "playoff": g["gameId"][2] != "2",
                         "final": final,
-                        "time": None if final else _cet_time(g["gameDateTimeUTC"]),
+                        "time": None if final else time,
                     }
                 )
                 if final:
