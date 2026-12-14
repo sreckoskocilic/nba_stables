@@ -4,22 +4,22 @@
       "team": "Atlanta",
       "players": [
         {
+          "name": "Luguentz Dort",
+          "updated": "Sun, Dec 13",
+          "injury": "Shoulder",
+          "status": "Game Time Decision"
+        },
+        {
           "name": "Jalen Johnson",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Ankle",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Expected to be out until at least Dec 17"
         },
         {
           "name": "Mouhamed Gueye",
           "updated": "Fri, Dec 11",
           "injury": "Foot",
           "status": "Expected to be out until at least Jan 7"
-        },
-        {
-          "name": "Luguentz Dort",
-          "updated": "Mon, Dec 7",
-          "injury": "Shoulder",
-          "status": "Expected to be out until at least Dec 17"
         },
         {
           "name": "CJ McCollum",
@@ -46,15 +46,21 @@
       "players": [
         {
           "name": "Neemias Queta",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Rest",
-          "status": "Game Time Decision"
+          "status": "Expected to be out until at least Dec 14"
         },
         {
           "name": "Paul George",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Rest",
-          "status": "Game Time Decision"
+          "status": "Expected to be out until at least Dec 14"
+        },
+        {
+          "name": "Payton Pritchard",
+          "updated": "Sun, Dec 13",
+          "injury": "Personal",
+          "status": "Expected to be out until at least Dec 14"
         }
       ]
     },
@@ -97,9 +103,9 @@
       "players": [
         {
           "name": "Leonard Miller",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Illness",
-          "status": "Game Time Decision"
+          "status": "Expected to be out until at least Dec 14"
         },
         {
           "name": "Norman Powell",
@@ -136,15 +142,27 @@
       "team": "Dallas",
       "players": [
         {
-          "name": "Kyrie Irving",
-          "updated": "Sat, Dec 12",
-          "injury": "Thumb",
+          "name": "Sergio de Larrea",
+          "updated": "Sun, Dec 13",
+          "injury": "Knee",
+          "status": "Expected to be out until at least Dec 16"
+        },
+        {
+          "name": "Moussa Cisse",
+          "updated": "Sun, Dec 13",
+          "injury": "Shoulder",
           "status": "Game Time Decision"
         },
         {
-          "name": "Sergio de Larrea",
-          "updated": "Fri, Dec 11",
+          "name": "Jett Howard",
+          "updated": "Sun, Dec 13",
           "injury": "Knee",
+          "status": "Game Time Decision"
+        },
+        {
+          "name": "Kyrie Irving",
+          "updated": "Sat, Dec 12",
+          "injury": "Thumb",
           "status": "Game Time Decision"
         },
         {
@@ -177,9 +195,9 @@
       "players": [
         {
           "name": "Jalen Duren",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Ankle",
-          "status": "Expected to be out until at least Dec 13"
+          "status": "Expected to be out until at least Dec 14"
         },
         {
           "name": "Paul Reed",
@@ -212,18 +230,24 @@
       "players": [
         {
           "name": "Draymond Green",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Shoulder",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Game Time Decision"
         },
         {
-          "name": "Moses Moody",
+          "name": "Gary Payton II",
+          "updated": "Sun, Dec 13",
+          "injury": "Knee",
+          "status": "Game Time Decision"
+        },
+        {
+          "name": "Jimmy Butler",
           "updated": "Thu, Dec 10",
           "injury": "Knee",
           "status": "Expected to be out until at least Jan 15"
         },
         {
-          "name": "Jimmy Butler",
+          "name": "Moses Moody",
           "updated": "Thu, Dec 10",
           "injury": "Knee",
           "status": "Expected to be out until at least Jan 15"
@@ -241,9 +265,15 @@
       "players": [
         {
           "name": "Tyrese Haliburton",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Calf",
-          "status": "Game Time Decision"
+          "status": "Expected to be out until at least Dec 16"
+        },
+        {
+          "name": "Johnny Furphy",
+          "updated": "Sun, Dec 13",
+          "injury": "Knee",
+          "status": "Expected to be out until at least Dec 16"
         },
         {
           "name": "Quenton Jackson",
@@ -287,9 +317,9 @@
       "players": [
         {
           "name": "Luka Doncic",
-          "updated": "Fri, Dec 11",
+          "updated": "Sun, Dec 13",
           "injury": "Calf",
-          "status": "Game Time Decision"
+          "status": "Expected to be out until at least Dec 16"
         }
       ]
     },
@@ -327,9 +357,9 @@
       "players": [
         {
           "name": "Pelle Larsson",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Ankle",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Game Time Decision"
         }
       ]
     },
@@ -338,15 +368,15 @@
       "players": [
         {
           "name": "Gary Trent Jr.",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Groin",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Game Time Decision"
         },
         {
           "name": "Kyle Kuzma",
-          "updated": "Fri, Dec 11",
+          "updated": "Sun, Dec 13",
           "injury": "Groin",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Game Time Decision"
         },
         {
           "name": "Myles Turner",
@@ -360,28 +390,28 @@
       "team": "Minnesota",
       "players": [
         {
-          "name": "Jaylen Clark",
-          "updated": "Sat, Dec 12",
-          "injury": "Hamstring",
-          "status": "Expected to be out until at least Dec 14"
-        },
-        {
           "name": "Terrence Shannon Jr.",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Wrist",
-          "status": "Expected to be out until at least Dec 14"
-        },
-        {
-          "name": "Joan Beringer",
-          "updated": "Sat, Dec 12",
-          "injury": "Knee",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Game Time Decision"
         },
         {
           "name": "LaMelo Ball",
-          "updated": "Fri, Dec 11",
+          "updated": "Sun, Dec 13",
           "injury": "Ankle",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Game Time Decision"
+        },
+        {
+          "name": "Jaylen Clark",
+          "updated": "Sun, Dec 13",
+          "injury": "Hamstring",
+          "status": "Game Time Decision"
+        },
+        {
+          "name": "Joan Beringer",
+          "updated": "Sun, Dec 13",
+          "injury": "Knee",
+          "status": "Game Time Decision"
         },
         {
           "name": "Donte DiVincenzo",
@@ -401,16 +431,16 @@
       "team": "New Orleans",
       "players": [
         {
-          "name": "Bennedict Mathurin",
-          "updated": "Thu, Dec 10",
-          "injury": "Foot",
-          "status": "Game Time Decision"
+          "name": "Karlo Matkovic",
+          "updated": "Sun, Dec 13",
+          "injury": "Achilles",
+          "status": "Expected to be out until at least Dec 14"
         },
         {
-          "name": "Karlo Matkovic",
-          "updated": "Thu, Dec 10",
-          "injury": "Achilles",
-          "status": "Game Time Decision"
+          "name": "Bennedict Mathurin",
+          "updated": "Sun, Dec 13",
+          "injury": "Foot",
+          "status": "Expected to be out until at least Dec 14"
         }
       ]
     },
@@ -435,6 +465,12 @@
       "team": "Oklahoma City",
       "players": [
         {
+          "name": "Isaiah Hartenstein",
+          "updated": "Sun, Dec 13",
+          "injury": "Back",
+          "status": "Expected to be out until at least Dec 16"
+        },
+        {
           "name": "Thomas Sorber",
           "updated": "Tue, Nov 17",
           "injury": "Knee",
@@ -447,15 +483,15 @@
           "status": "Expected to be out until at least Jan 2"
         },
         {
-          "name": "Jalen Williams",
-          "updated": "Mon, Oct 26",
-          "injury": "Leg",
-          "status": "Expected to be out until at least Mar 2"
-        },
-        {
           "name": "Cason Wallace",
           "updated": "Mon, Oct 26",
           "injury": "Shoulder",
+          "status": "Expected to be out until at least Mar 2"
+        },
+        {
+          "name": "Jalen Williams",
+          "updated": "Mon, Oct 26",
+          "injury": "Leg",
           "status": "Expected to be out until at least Mar 2"
         }
       ]
@@ -464,16 +500,10 @@
       "team": "Orlando",
       "players": [
         {
-          "name": "Alex Morales",
-          "updated": "Sat, Dec 12",
-          "injury": "Thumb",
-          "status": "Expected to be out until at least Dec 14"
-        },
-        {
           "name": "Franz Wagner",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Ankle",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Expected to be out until at least Dec 28"
         },
         {
           "name": "Izaiyah Nelson",
@@ -505,16 +535,22 @@
       "team": "Philadelphia",
       "players": [
         {
-          "name": "Dean Wade",
-          "updated": "Fri, Dec 11",
-          "injury": "Hamstring",
-          "status": "Expected to be out until at least Dec 14"
+          "name": "Dom Barlow",
+          "updated": "Sun, Dec 13",
+          "injury": "Knee",
+          "status": "Game Time Decision"
         },
         {
           "name": "Jaylen Brown",
-          "updated": "Fri, Dec 11",
+          "updated": "Sun, Dec 13",
           "injury": "Hamstring",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Expected to be out until at least Dec 17"
+        },
+        {
+          "name": "Dean Wade",
+          "updated": "Sun, Dec 13",
+          "injury": "Hamstring",
+          "status": "Expected to be out until at least Dec 17"
         },
         {
           "name": "Ariel Hukporti",
@@ -529,9 +565,15 @@
       "players": [
         {
           "name": "Luke Kennard",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Back",
-          "status": "Expected to be out until at least Dec 14"
+          "status": "Expected to be out until at least Dec 16"
+        },
+        {
+          "name": "Khaman Maluach",
+          "updated": "Sun, Dec 13",
+          "injury": "Ankle",
+          "status": "Game Time Decision"
         },
         {
           "name": "Mark Williams",
@@ -575,9 +617,9 @@
       "players": [
         {
           "name": "Keegan Murray",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Ankle",
-          "status": "Game Time Decision"
+          "status": "Expected to be out until at least Dec 16"
         },
         {
           "name": "Ben Simmons",
@@ -591,34 +633,22 @@
       "team": "San Antonio",
       "players": [
         {
+          "name": "Dylan Harper",
+          "updated": "Sun, Dec 13",
+          "injury": "Ankle",
+          "status": "Expected to be out until at least Dec 15"
+        },
+        {
           "name": "De'Aaron Fox",
           "updated": "Sat, Dec 12",
           "injury": "Hamstring",
           "status": "Expected to be out until at least Dec 15"
         },
         {
-          "name": "Victor Wembanyama",
-          "updated": "Sat, Dec 12",
-          "injury": "Hip",
-          "status": "Game Time Decision"
-        },
-        {
           "name": "Jayden Quaintance",
           "updated": "Sat, Dec 12",
           "injury": "Knee",
           "status": "Expected to be out until at least Dec 15"
-        },
-        {
-          "name": "Dylan Harper",
-          "updated": "Sat, Dec 12",
-          "injury": "Ankle",
-          "status": "Game Time Decision"
-        },
-        {
-          "name": "Tobias Harris",
-          "updated": "Sat, Dec 12",
-          "injury": "Calf",
-          "status": "Game Time Decision"
         },
         {
           "name": "Keldon Johnson",
@@ -633,15 +663,9 @@
       "players": [
         {
           "name": "Collin Murray-Boyles",
-          "updated": "Sat, Dec 12",
+          "updated": "Sun, Dec 13",
           "injury": "Lower Leg",
-          "status": "Game Time Decision"
-        },
-        {
-          "name": "Kawhi Leonard",
-          "updated": "Wed, Dec 9",
-          "injury": "Knee",
-          "status": "Expected to be out until at least Dec 22"
+          "status": "Expected to be out until at least Dec 14"
         },
         {
           "name": "Trayce Jackson-Davis",
@@ -672,6 +696,12 @@
       "team": "Washington",
       "players": [
         {
+          "name": "Kyshawn George",
+          "updated": "Sun, Dec 13",
+          "injury": "Wrist",
+          "status": "Game Time Decision"
+        },
+        {
           "name": "Tristan Vukcevic",
           "updated": "Wed, Dec 2",
           "injury": "Hip",
@@ -693,5 +723,5 @@
     }
   ],
   "source": "CBS Sports",
-  "lastUpdated": "December 13, 2026 06:14 UTC"
+  "lastUpdated": "December 14, 2026 02:38 UTC"
 }
