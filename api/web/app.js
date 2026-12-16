@@ -458,16 +458,17 @@ function _renderTopRow(body) {
   return `<div class="bx-strip"><div class="bx-meta">${quarters}${flow}${info}</div></div>`;
 }
 const _signed = (v) => (v > 0 ? `+${v}` : esc(v ?? "-"));
+const _shot = (made, p) => `${safeVal(made)} <span class="od">(${pct(p, 0)})</span>`;
 function _renderTeamPlayers(team) {
   const players = team.players.filter((p) => p.minutes !== "0:00" && p.minutes !== "0" && p.minutes !== 0);
   const inactive = team.inactive || [];
   const out = inactive.length
     ? `<div class="pt-out"><span class="m">Inactive:</span> ${inactive.map((i) => `${_pLink(i.playerId, i.name)} <span class="m">(${esc(i.reason)})</span>`).join(", ")}</div>`
     : "";
-  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p"><colgroup><col style="width:26ch">${"<col>".repeat(13)}</colgroup><thead><tr><th>Player</th><th class="n">MIN</th><th class="n">PTS</th><th class="n reb-h">REB (O/D)</th><th class="n">AST</th><th class="n">FG</th><th class="n">FG%</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th><th class="n">PF</th><th class="n">+/-</th></tr></thead><tbody>${players
+  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p"><colgroup><col style="width:26ch">${"<col>".repeat(5)}<col style="width:11ch">${"<col>".repeat(7)}</colgroup><thead><tr><th>Player</th><th class="n">MIN</th><th class="n">PTS</th><th class="n">REB</th><th class="n">OR</th><th class="n">AST</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th><th class="n">PF</th><th class="n">+/-</th></tr></thead><tbody>${players
     .map(
       (p) =>
-        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td><td class="n m2">${esc(p.minutes)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)} <span class="od">(${esc(p.offRebounds)}/${esc(p.defRebounds)})</span></td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${esc(p.fg)}</td><td class="n">${pct(p.fgPct, 1)}</td><td class="n">${esc(p.threePt)}</td><td class="n">${esc(p.ft)}</td><td class="n">${statVal("steals", p.steals)}</td><td class="n">${statVal("blocks", p.blocks)}</td><td class="n">${esc(p.turnovers)}</td><td class="n">${esc(p.fouls)}</td><td class="n">${_signed(p.plusMinus)}</td></tr>`,
+        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td><td class="n m2">${esc(p.minutes)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)}</td><td class="n od">${esc(p.offRebounds)}</td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${_shot(p.fg, p.fgPct)}</td><td class="n">${esc(p.threePt)}</td><td class="n">${esc(p.ft)}</td><td class="n">${statVal("steals", p.steals)}</td><td class="n">${statVal("blocks", p.blocks)}</td><td class="n">${esc(p.turnovers)}</td><td class="n">${esc(p.fouls)}</td><td class="n">${_signed(p.plusMinus)}</td></tr>`,
     )
     .join("")}</tbody></table></div>${out}</div>`;
 }
@@ -1604,12 +1605,8 @@ function toggleHighDetails(idx, btn) {
 const _bxCols = (teamCh) =>
   `<colgroup><col style="width:calc(${teamCh + 1}ch + 10px)">` +
   '<col style="width:calc(5ch + 16px)">' +
-  '<col style="width:calc(7ch + 16px)">' +
-  ('<col style="width:calc(6ch + 16px)">' + '<col style="width:calc(5ch + 16px)">').repeat(2) +
-  '<col style="width:calc(6ch + 16px)">' +
+  '<col style="width:calc(11ch + 16px)">'.repeat(3) +
   '<col style="width:calc(3ch + 16px)">'.repeat(5) +
-  "<col>" +
-  '<col style="width:calc(3ch + 16px)">'.repeat(3) +
   "</colgroup>";
 async function loadBoxscores() {
   const content = document.getElementById("boxscoresContent");
@@ -1652,13 +1649,17 @@ async function loadBoxscores() {
             })
             .join("")}${tail}</article>`;
         }
-        return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs">${bxCols}<thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG</th><th class="n">FG%</th><th class="n">3 PT</th><th class="n">3 PT%</th><th class="n">FT</th><th class="n">FT%</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th><th class="ldh">Leader</th><th class="n">PTS</th><th class="n">REB</th><th class="n">AST</th></tr></thead><tbody>${teams
+        return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs">${bxCols}<thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th></tr></thead><tbody>${teams
+          .map((team) => {
+            const st = team.stats || {};
+            return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${_shot(st.fg, st.fgPct)}</td><td class="n">${_shot(st.threePt, st.threePtPct)}</td><td class="n">${_shot(st.ft, st.ftPct)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td></tr>`;
+          })
+          .join("")}</tbody></table></div></div><div class="bx-ld">${teams
           .map((team) => {
             const leader = team.leader || {};
-            const st = team.stats || {};
-            return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${safeVal(st.fg)}</td><td class="n">${pct(st.fgPct, 1)}</td><td class="n">${safeVal(st.threePt)}</td><td class="n">${pct(st.threePtPct, 1)}</td><td class="n">${safeVal(st.ft)}</td><td class="n">${pct(st.ftPct, 1)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td><td class="ldn">${_pLink(leader.playerId, leader.name)}</td><td class="n">${safeVal(leader.points)}</td><td class="n">${safeVal(leader.rebounds)}</td><td class="n">${safeVal(leader.assists)}</td></tr>`;
+            return `<span><span class="m">${esc(team.tricode || team.name)}</span> ${_pLink(leader.playerId, leader.name)} <b>${safeVal(leader.points)}/${safeVal(leader.rebounds)}/${safeVal(leader.assists)}</b></span>`;
           })
-          .join("")}</tbody></table></div></div>${tail}</article>`;
+          .join("")}</div>${tail}</article>`;
       })
       .join("")}</div>`;
   } catch (e) {
