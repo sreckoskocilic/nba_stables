@@ -28,6 +28,7 @@ services:
       start_period: 10s
     volumes:
       - /opt/nba_stables/logs:/app/logs
+      - /opt/nba_stables/api/static:/app/api/static:ro
   nba-stables-dev:
     <<: *nba-common
     profiles: ["dev"]

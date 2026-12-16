@@ -92,10 +92,12 @@ def scrape_cbs_injuries():
             "Parsed 0 teams with injuries — CBS HTML structure may have changed"
         )
 
+    now = datetime.now(UTC)
     result = {
         "injuries": injuries_by_team,
         "source": "CBS Sports",
-        "lastUpdated": datetime.now(UTC).strftime("%B %d, %Y %H:%M UTC"),
+        "lastUpdated": now.strftime("%B %d, %Y %H:%M UTC"),
+        "updatedAt": now.isoformat(timespec="seconds"),
     }
     dir_name = os.path.dirname(CBS_INJURIES_FILE)
     fd, tmp_path = tempfile.mkstemp(dir=dir_name, suffix=".json")
@@ -111,5 +113,7 @@ def scrape_cbs_injuries():
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
     scrape_cbs_injuries()

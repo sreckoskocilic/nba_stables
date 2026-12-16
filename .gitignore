@@ -22,6 +22,8 @@ venv/
 #logs
 logs/
 
+api/static/cbs_injuries.json
+
 # Unit test / coverage reports
 coverage/
 .coverage

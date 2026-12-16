@@ -154,21 +154,40 @@ class TestInjuries:
         finally:
             os.unlink(tmp)
 
-    def test_second_request_served_from_cache(self, client):
+    def test_unchanged_file_served_from_cache(self, client):
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
             json.dump(INJURY_PAYLOAD, f)
             tmp = f.name
         try:
             with patch("routes.injuries.CBS_INJURIES_FILE", tmp):
                 r1 = client.get("/api/injuries")
-                # Delete the source: only a real cache hit can still answer
-                os.unlink(tmp)
+                st = os.stat(tmp)
+                with open(tmp, "w") as f:
+                    f.write("not json")
+                # Same mtime: only a real cache hit can still answer
+                os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
                 r2 = client.get("/api/injuries")
             assert r2.status_code == 200
             assert r2.json() == r1.json()
         finally:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
+            os.unlink(tmp)
+
+    def test_rewritten_file_replaces_cache(self, client):
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            json.dump(INJURY_PAYLOAD, f)
+            tmp = f.name
+        try:
+            with patch("routes.injuries.CBS_INJURIES_FILE", tmp):
+                r1 = client.get("/api/injuries")
+                st = os.stat(tmp)
+                with open(tmp, "w") as f:
+                    json.dump({**INJURY_PAYLOAD, "source": "Fresh"}, f)
+                os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+                r2 = client.get("/api/injuries")
+            assert r1.json()["source"] == "CBS Sports"
+            assert r2.json()["source"] == "Fresh"
+        finally:
+            os.unlink(tmp)
 
 
 class TestScoreboard:

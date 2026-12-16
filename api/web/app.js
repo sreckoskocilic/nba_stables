@@ -605,6 +605,14 @@ function setInjuriesView(view) {
   _setSegOn(buttons, buttons.find((b) => b.dataset.inj === view));
   injuriesData && renderInjuries();
 }
+function _injUpdatedLabel(data) {
+  const d = data.updatedAt ? new Date(data.updatedAt) : null;
+  const when =
+    d && !isNaN(d)
+      ? d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+      : data.lastUpdated || "unknown";
+  return `Updated: ${esc(when)}`;
+}
 function renderInjuries() {
   const el = document.getElementById("injuriesContent");
   const data = injuriesData;
@@ -646,10 +654,10 @@ function renderInjuries() {
     };
     const colHtml = (items) =>
       `<div class="card"><table class="t inj-l"><colgroup><col><col style="width:36px"><col style="width:68px"></colgroup><thead><tr><th>Player</th><th class="c">Team</th><th class="n">Status</th></tr></thead><tbody>${items.map(rowHtml).join("")}</tbody></table></div>`;
-    el.innerHTML = `<p class="note">${rows.length} injured</p><div class="inj-cols">${columns.map(colHtml).join("")}</div>`;
+    el.innerHTML = `<p class="note">${rows.length} injured | ${_injUpdatedLabel(data)}</p><div class="inj-cols">${columns.map(colHtml).join("")}</div>`;
     return;
   }
-  el.innerHTML = `<p class="note">Last updated: ${esc(data.lastUpdated)} | Source: ${esc(data.source)}</p><div class="inj-grp">${(data.injuries || [])
+  el.innerHTML = `<p class="note">${_injUpdatedLabel(data)} | Source: ${esc(data.source)}</p><div class="inj-grp">${(data.injuries || [])
     .map((teamEntry) => {
       const players = teamEntry.players || [];
       return `<section class="card"><h3 class="card-h sm-h">${esc(teamEntry.team)} <span class="m nb">${players.length} player${players.length !== 1 ? "s" : ""}</span></h3><div class="wrap"><table class="t inj-g"><thead><tr><th>Player</th><th>Updated</th><th>Injury</th><th>Status</th></tr></thead><tbody>${players
