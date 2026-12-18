@@ -16,7 +16,6 @@ on:
       - "codecov.yml"
       - "requirements-dev.txt"
       - "ruff.toml"
-      - ".env.example"
       - ".github/dependabot.yml"
     branches: [main]
   workflow_dispatch:

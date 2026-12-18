@@ -60,9 +60,6 @@ function _fetchWithAbort(key, url) {
     })
     .finally(() => clearTimeout(timer));
 }
-function isGameScheduled(status) {
-  return /^(\d{1,2}:\d{2}(\s|$)|ppd|postponed|tbd)/i.test(status.trim());
-}
 const STAT_TIERS = {
   points: [30, 20, 15],
   rebounds: [15, 10, 7],
@@ -1289,7 +1286,7 @@ async function loadScoreboard(quiet = false) {
     if (league !== currentLeague) return;
     if (!response.ok) throw new Error(data.detail || "Failed to load scoreboard");
     const games = Array.isArray(data.games) ? data.games : [];
-    if (games.some((g) => !String(g.status ?? "").toLowerCase().includes("final"))) _sbPoll.arm();
+    if (games.some((g) => g.gameStatus !== 3)) _sbPoll.arm();
     const sbDate = games.length ? new Date(data.date) : null;
     dateEl.textContent =
       sbDate && !isNaN(sbDate)
@@ -1319,8 +1316,10 @@ async function loadScoreboard(quiet = false) {
         const homeCls = decided ? (homeScore > awayScore ? "win" : "lose") : "";
         const awayCls = decided ? (awayScore > homeScore ? "win" : "lose") : "";
         const statusRaw = String(game.status ?? "");
-        const sched = !statusRaw.toLowerCase().includes("final") && isGameScheduled(statusRaw);
-        const stCls = sched ? "st-sched" : statusRaw.toLowerCase().includes("final") ? "st-final" : "st-live";
+        // postponement has no status code of its own, only the text
+        const off = /^(ppd|postponed|cancel)/i.test(statusRaw.trim());
+        const sched = off || game.gameStatus === 1;
+        const stCls = sched ? "st-sched" : game.gameStatus === 3 ? "st-final" : "st-live";
         const score = (team) => (sched ? "" : safeVal(team?.score));
         const s = game.series;
         let series = "";

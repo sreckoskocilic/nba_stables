@@ -18,8 +18,6 @@ from nba_api.stats.endpoints import (
 from nba_api.stats.library.http import NBAStatsHTTP
 
 from constants import (
-    CAP_DISPLAY_LAST_COMMA_FIRST,
-    CAP_PERSON_ID,
     GH_GAME_ID,
     GH_GAME_STATUS,
     GL_AST,
@@ -253,11 +251,16 @@ def _fetch_players(league_id: str = "00") -> list:
 
         current_year = season[:4] if league_id == "10" else None
 
-        for row in data.get("data", []):
-            if is_current == 0 and row[3] != 1 and row[5] != current_year:
+        for row in data["data"]:
+            p = dict(zip(data["headers"], row))
+            if (
+                is_current == 0
+                and p["ROSTERSTATUS"] != 1
+                and p["TO_YEAR"] != current_year
+            ):
                 continue
-            person_id = row[CAP_PERSON_ID]
-            name_raw = row[CAP_DISPLAY_LAST_COMMA_FIRST]
+            person_id = p["PERSON_ID"]
+            name_raw = p["DISPLAY_LAST_COMMA_FIRST"]
 
             if "," in name_raw:
                 last, first = [part.strip() for part in name_raw.split(",", 1)]

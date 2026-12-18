@@ -22,7 +22,6 @@ codecov.yml
 .coveragerc
 ruff.toml
 requirements-dev.txt
-.env.example
 .gitattributes
 api/static/update_injuries.py
 **/.pytest_cache

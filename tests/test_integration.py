@@ -17,6 +17,7 @@ from conftest import (
     TEAM_ID_LAL,
     WNBA_GAME_ID,
     WNBA_NYL,
+    WNBA_STANDINGS_HEADERS,
     WNBA_TEAM_ID_LVA,
     WNBA_TEAM_ID_NYL,
     make_game_log_row,
@@ -29,6 +30,7 @@ from conftest import (
     make_v3_player_row,
     make_wnba_live_boxscore,
     make_wnba_standings_row,
+    standings_payload,
 )
 from main import app
 
@@ -221,6 +223,14 @@ class TestScoreboard:
         assert g["homeTeam"]["tricode"] == "LAL"
         assert g["awayTeam"]["tricode"] == "BOS"
         assert g["status"] == "Final"
+        assert g["gameStatus"] == 3
+
+    def test_game_status_from_live_feed(self, client):
+        scheduled = make_live_game(gameStatusText="7:30 pm ET")
+        live = make_live_game(gameStatus=2, gameStatusText="Q3 5:12")
+        with self._patch_sb([scheduled], live_raw=[live]):
+            g = client.get("/api/scoreboard").json()["games"][0]
+        assert g["gameStatus"] == 2
 
     def test_wnba_series_uses_wnba_league(self, client):
         game = make_live_game(gameId="1042600101", gameStatusText="Final")
@@ -622,7 +632,7 @@ class TestLeaders:
 class TestStandings:
     def _mock(self, rows):
         m = MagicMock()
-        m.return_value.get_dict.return_value = {"resultSets": [{"rowSet": rows}]}
+        m.return_value.get_dict.return_value = standings_payload(rows)
         return m
 
     def test_east_and_west_split(self, client):
@@ -1435,9 +1445,9 @@ class TestWnbaLeaders:
 class TestWnbaStandings:
     def _mock_http(self, rows):
         m = MagicMock()
-        m.return_value.send_api_request.return_value.get_dict.return_value = {
-            "resultSets": [{"rowSet": rows}]
-        }
+        m.return_value.get_dict.return_value = standings_payload(
+            rows, WNBA_STANDINGS_HEADERS
+        )
         return m
 
     def test_unified_standings(self, client):
@@ -1446,8 +1456,10 @@ class TestWnbaStandings:
             make_wnba_standings_row(1, "Las Vegas", "Aces", "West", 2, 0),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
         ):
             r = client.get("/api/standings?league=wnba")
         body = r.json()
@@ -1469,8 +1481,10 @@ class TestWnbaStandings:
             ),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
         ):
             r = client.get("/api/standings?league=wnba")
         ranks = [t["rank"] for t in r.json()["all"]]
@@ -1481,8 +1495,10 @@ class TestWnbaStandings:
             make_wnba_standings_row(1, "New York", "Liberty", "East", 2, 0),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
         ):
             r = client.get("/api/standings?league=wnba")
         team = r.json()["all"][0]
@@ -1504,8 +1520,10 @@ class TestWnbaStandings:
             ),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
         ):
             r = client.get("/api/standings?league=wnba")
         assert r.json()["all"][0]["tricode"] == "NYL"
@@ -1517,8 +1535,10 @@ class TestWnbaStandings:
             ),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
         ):
             r = client.get("/api/standings?league=wnba")
         assert r.json()["all"][0]["tricode"] == "ATL"
@@ -1527,9 +1547,9 @@ class TestWnbaStandings:
 class TestWnbaPlayoffs:
     def _mock_http(self, rows):
         m = MagicMock()
-        m.return_value.send_api_request.return_value.get_dict.return_value = {
-            "resultSets": [{"rowSet": rows}]
-        }
+        m.return_value.get_dict.return_value = standings_payload(
+            rows, WNBA_STANDINGS_HEADERS
+        )
         return m
 
     def test_unified_bracket(self, client):
@@ -1538,8 +1558,10 @@ class TestWnbaPlayoffs:
             make_wnba_standings_row(1, "Las Vegas", "Aces", "West", 9, 3),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
         ):
             r = client.get("/api/playoffs?league=wnba")
         body = r.json()
@@ -1558,8 +1580,10 @@ class TestWnbaPlayoffs:
             ),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
         ):
             r = client.get("/api/playoffs?league=wnba")
         ranks = [t["rank"] for t in r.json()["all"]]
@@ -1570,8 +1594,10 @@ class TestWnbaPlayoffs:
             make_wnba_standings_row(1, "New York", "Liberty", "East", 10, 2),
         ]
         with (
-            patch("routes.scores.NBAStatsHTTP", self._mock_http(rows)),
-            patch("routes.scores._reset_nba_stats_http_session"),
+            patch(
+                "routes.scores.leaguestandingsv3.LeagueStandingsV3",
+                self._mock_http(rows),
+            ),
             patch(
                 "routes.scores._get_playoff_series_cached", return_value=({}, {})
             ) as series_mock,

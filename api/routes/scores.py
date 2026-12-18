@@ -2,8 +2,11 @@ import asyncio
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Path, Query
-from nba_api.stats.endpoints import LeagueGameFinder, leaguestandings
-from nba_api.stats.library.http import NBAStatsHTTP
+from nba_api.stats.endpoints import (
+    LeagueGameFinder,
+    leaguestandings,
+    leaguestandingsv3,
+)
 
 from constants import (
     ET_SUFFIX,
@@ -26,30 +29,12 @@ from constants import (
     LS_TEAM_NAME,
     LS_TRICODE,
     LS_WINS,
-    ST_AWAY_RECORD,
-    ST_CITY,
-    ST_CONF,
-    ST_DIFF_PPG,
-    ST_GAMES_BACK,
-    ST_HOME_RECORD,
-    ST_L10,
-    ST_LOSSES,
-    ST_NAME,
-    ST_OPP_PPG,
-    ST_PPG,
-    ST_RANK,
-    ST_STREAK,
-    ST_TEAM_ID,
-    ST_WIN_PCT,
-    ST_WINS,
     STATUS_SCHEDULED,
 )
 from helpers.common import (
     CACHE_TTL,
     DAYS_OFFSET_MAX,
     DAYS_OFFSET_MIN,
-    STATS_PROXY,
-    STATS_TIMEOUT,
     TEAMS,
     cache,
     executor,
@@ -59,7 +44,6 @@ from helpers.logger import log_exceptions
 from helpers.stats import (
     _TZ_CET,
     _fetch_live_json,
-    _reset_nba_stats_http_session,
     _today_et,
     call_stats,
     convert_et_to_cet,
@@ -323,6 +307,7 @@ def _scoreboard_from_live(raw_games) -> list[dict]:
         games.append(
             {
                 "gameId": game["gameId"],
+                "gameStatus": game["gameStatus"],
                 "status": status_text,
                 "homeTeam": {
                     "name": f"{home_team['teamCity']} {home_team['teamName']}",
@@ -405,6 +390,7 @@ def _scoreboard_from_v3(sb) -> list[dict]:
         games.append(
             {
                 "gameId": game_id,
+                "gameStatus": g[GH_GAME_STATUS],
                 "status": status_text,
                 "homeTeam": _build_team(home_row, home_team_id, game_id, leaders_by),
                 "awayTeam": _build_team(away_row, away_team_id, game_id, leaders_by),
@@ -508,42 +494,37 @@ def _fetch_standings_teams(season: str | None = None) -> list:
         standings = call_stats(
             leaguestandings.LeagueStandings, season=season
         ).get_dict()
-        teams = standings["resultSets"][0]["rowSet"]
+        teams = _standings_rows(standings)
         cache.set(cache_key, teams, CACHE_TTL["standings"])
         return teams
 
 
-def _parse_team_row(team) -> dict:
-    win_pct = team[ST_WIN_PCT] if team[ST_WIN_PCT] is not None else 0
-    team_info = TEAMS.get(team[ST_TEAM_ID])
+def _standings_rows(standings: dict) -> list[dict]:
+    result_set = standings["resultSets"][0]
+    return [dict(zip(result_set["headers"], row)) for row in result_set["rowSet"]]
+
+
+def _parse_team_row(team: dict) -> dict:
+    win_pct = team["WinPCT"]
+    games_back = team["ConferenceGamesBack"]
+    team_info = TEAMS.get(team["TeamID"])
     return {
-        "teamId": team[ST_TEAM_ID],
-        "rank": team[ST_RANK] or 0,
-        "name": f"{team[ST_CITY]} {team[ST_NAME]}",
-        "tricode": team_info[0] if team_info else (team[ST_CITY] or "")[:3].upper(),
-        "wins": team[ST_WINS] or 0,
-        "losses": team[ST_LOSSES] or 0,
+        "teamId": team["TeamID"],
+        "rank": team["PlayoffRank"] or 0,
+        "name": f"{team['TeamCity']} {team['TeamName']}",
+        "tricode": team_info[0] if team_info else (team["TeamCity"] or "")[:3].upper(),
+        "wins": team["WINS"] or 0,
+        "losses": team["LOSSES"] or 0,
         "winPct": round(win_pct, 3) if win_pct else 0,
-        "gamesBack": team[ST_GAMES_BACK] if team[ST_GAMES_BACK] is not None else "-",
-        "streak": team[ST_STREAK] or "-",
-        "last10": team[ST_L10] or "0-0",
+        "gamesBack": games_back if games_back is not None else "-",
+        "streak": team["strCurrentStreak"] or "-",
+        "last10": team["L10"] or "0-0",
+        "homeRecord": team["HOME"] or "0-0",
+        "awayRecord": team["ROAD"] or "0-0",
+        "ppg": team["PointsPG"],
+        "oppPpg": team["OppPointsPG"],
+        "diff": team["DiffPointsPG"],
     }
-
-
-_WS_TEAM_ID = 2
-_WS_CITY = 3
-_WS_NAME = 4
-_WS_RANK = 8
-_WS_WINS = 13
-_WS_LOSSES = 14
-_WS_WIN_PCT = 15
-_WS_HOME = 18
-_WS_AWAY = 19
-_WS_L10 = 20
-_WS_STREAK = 37
-_WS_PPG = 58
-_WS_OPP_PPG = 59
-_WS_DIFF_PPG = 60
 
 
 def _fetch_wnba_standings_teams() -> list:
@@ -551,49 +532,20 @@ def _fetch_wnba_standings_teams() -> list:
         cached = cache.get("raw_standings_wnba")
         if cached is not None:  # pragma: no cover
             return cached
-        try:
-            resp = NBAStatsHTTP().send_api_request(
-                endpoint="leaguestandingsv3",
-                parameters={
-                    "LeagueID": "10",
-                    "Season": get_wnba_current_season(),
-                    "SeasonType": "Regular Season",
-                },
-                proxy=STATS_PROXY,
-                timeout=STATS_TIMEOUT,
-            )
-            teams = resp.get_dict()["resultSets"][0]["rowSet"]
-        finally:
-            _reset_nba_stats_http_session()
+        standings = call_stats(
+            leaguestandingsv3.LeagueStandingsV3,
+            league_id="10",
+            season=get_wnba_current_season(),
+        ).get_dict()
+        teams = _standings_rows(standings)
         cache.set("raw_standings_wnba", teams, CACHE_TTL["standings"])
         return teams
-
-
-def _parse_wnba_team_row(team) -> dict:
-    win_pct = team[_WS_WIN_PCT] if team[_WS_WIN_PCT] is not None else 0
-    team_info = TEAMS.get(team[_WS_TEAM_ID])
-    return {
-        "teamId": team[_WS_TEAM_ID],
-        "rank": team[_WS_RANK] or 0,
-        "name": f"{team[_WS_CITY]} {team[_WS_NAME]}",
-        "tricode": team_info[0] if team_info else (team[_WS_CITY] or "")[:3].upper(),
-        "wins": team[_WS_WINS] or 0,
-        "losses": team[_WS_LOSSES] or 0,
-        "winPct": round(win_pct, 3) if win_pct else 0,
-        "streak": team[_WS_STREAK] or "-",
-        "last10": team[_WS_L10] or "0-0",
-        "homeRecord": team[_WS_HOME] or "0-0",
-        "awayRecord": team[_WS_AWAY] or "0-0",
-        "ppg": team[_WS_PPG],
-        "oppPpg": team[_WS_OPP_PPG],
-        "diff": team[_WS_DIFF_PPG],
-    }
 
 
 def _wnba_sorted_teams() -> list:
     teams = _fetch_wnba_standings_teams()
     return sorted(
-        [_parse_wnba_team_row(t) for t in teams],
+        [_parse_team_row(t) for t in teams],
         key=lambda t: (t["rank"], -t["winPct"], -t["wins"]),
     )
 
@@ -623,12 +575,7 @@ async def get_standings(league: str = Query(default="nba")):
         east, west = [], []
         for team in teams:
             team_data = _parse_team_row(team)
-            team_data["homeRecord"] = team[ST_HOME_RECORD] or "0-0"
-            team_data["awayRecord"] = team[ST_AWAY_RECORD] or "0-0"
-            team_data["ppg"] = team[ST_PPG]
-            team_data["oppPpg"] = team[ST_OPP_PPG]
-            team_data["diff"] = team[ST_DIFF_PPG]
-            if team[ST_CONF] == "East":
+            if team["Conference"] == "East":
                 east.append(team_data)
             else:
                 west.append(team_data)
@@ -1058,7 +1005,7 @@ async def get_playoff_picture(league: str = Query(default="nba")):
 
         season = get_current_season()
         teams = _fetch_standings_teams(season)
-        games_played = sum((t[ST_WINS] or 0) + (t[ST_LOSSES] or 0) for t in teams)
+        games_played = sum((t["WINS"] or 0) + (t["LOSSES"] or 0) for t in teams)
         if teams and games_played / len(teams) < _EARLY_SEASON_GAMES:
             season = _previous_season(season)
             teams = _fetch_standings_teams(season)
@@ -1068,7 +1015,7 @@ async def get_playoff_picture(league: str = Query(default="nba")):
 
         for team in teams:
             team_data = _parse_team_row(team)
-            if team[ST_CONF] == "East":
+            if team["Conference"] == "East":
                 east.append(team_data)
             else:
                 west.append(team_data)

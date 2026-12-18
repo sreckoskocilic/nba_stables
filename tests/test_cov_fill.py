@@ -8,7 +8,13 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "api"))
 
 import helpers.stats as hs
-from conftest import PLAYER_ID, make_cap_row, make_game_log_row, make_game_logs
+from conftest import (
+    CAP_HEADERS,
+    PLAYER_ID,
+    make_cap_row,
+    make_game_log_row,
+    make_game_logs,
+)
 from helpers.common import (
     SimpleCache,
     cache,
@@ -41,10 +47,11 @@ def test_log_exceptions_with_context(monkeypatch):
 def test_fetch_players_parses_name(monkeypatch):
     mock_cap = MagicMock()
     mock_cap.common_all_players.get_dict.return_value = {
+        "headers": CAP_HEADERS,
         "data": [
             make_cap_row(123, "Doe, John"),
             make_cap_row(999, "SingleName"),
-        ]
+        ],
     }
     monkeypatch.setattr(hs.commonallplayers, "CommonAllPlayers", lambda **_: mock_cap)
     players = hs._fetch_players()
@@ -55,12 +62,13 @@ def test_fetch_players_wnba_filters_inactive(monkeypatch):
     wnba_year = get_wnba_current_season()[:4]
     mock_cap = MagicMock()
     mock_cap.common_all_players.get_dict.return_value = {
+        "headers": CAP_HEADERS,
         "data": [
             make_cap_row(101, "Active, Player", roster_status=1),
             make_cap_row(102, "Inactive, Player", roster_status=0, to_year="2019"),
             # Inactive but rostered this season — kept by the TO_YEAR half of the filter
             make_cap_row(103, "Recent, Player", roster_status=0, to_year=wnba_year),
-        ]
+        ],
     }
     monkeypatch.setattr(hs.commonallplayers, "CommonAllPlayers", lambda **_: mock_cap)
     players = hs._fetch_players(league_id="10")

@@ -20,6 +20,7 @@ from conftest import (
     make_live_player,
     make_scoreboard_v3,
     make_standings_row,
+    standings_payload,
 )
 from helpers.common import CACHE_TTL
 from main import app
@@ -47,9 +48,7 @@ class TestCacheHits:
     def test_standings_served_from_cache(self, client):
         rows = [make_standings_row(1, "Boston", "Celtics", "East", 50, 20)]
         standings_mock = MagicMock()
-        standings_mock.return_value.get_dict.return_value = {
-            "resultSets": [{"rowSet": rows}]
-        }
+        standings_mock.return_value.get_dict.return_value = standings_payload(rows)
         with patch("routes.scores.leaguestandings.LeagueStandings", standings_mock):
             client.get("/api/standings")
             client.get("/api/standings")
@@ -215,7 +214,7 @@ class TestPlayerTrackerTipOff:
 class TestPlayoffs:
     def _mock(self, rows):
         m = MagicMock()
-        m.return_value.get_dict.return_value = {"resultSets": [{"rowSet": rows}]}
+        m.return_value.get_dict.return_value = standings_payload(rows)
         return m
 
     def test_returns_200(self, client):
@@ -273,9 +272,9 @@ class TestPlayoffs:
         previous = [make_standings_row(1, "Boston", "Celtics", "East", 60, 22)]
         m = MagicMock()
         m.side_effect = lambda season, **_: MagicMock(
-            get_dict=lambda: {
-                "resultSets": [{"rowSet": current if season == "2026-27" else previous}]
-            }
+            get_dict=lambda: standings_payload(
+                current if season == "2026-27" else previous
+            )
         )
         with (
             patch("routes.scores.get_current_season", return_value="2026-27"),
@@ -1451,9 +1450,7 @@ class TestUpstreamEdgeStates:
         row[14] = None  # WIN_PCT — null until the first game is played
         row[37] = None  # GAMES_BACK
         standings = MagicMock()
-        standings.return_value.get_dict.return_value = {
-            "resultSets": [{"rowSet": [row]}]
-        }
+        standings.return_value.get_dict.return_value = standings_payload([row])
         with patch("routes.scores.leaguestandings.LeagueStandings", standings):
             r = client.get("/api/standings")
         t = r.json()["east"][0]
@@ -1600,12 +1597,41 @@ class TestRecordsAndStandingsColumns:
     def test_standings_points_columns(self, client):
         rows = [make_standings_row(1, "Boston", "Celtics", "East", 50, 20)]
         standings = MagicMock()
-        standings.return_value.get_dict.return_value = {
-            "resultSets": [{"rowSet": rows}]
-        }
+        standings.return_value.get_dict.return_value = standings_payload(rows)
         with patch("routes.scores.leaguestandings.LeagueStandings", standings):
             team = client.get("/api/standings").json()["east"][0]
         assert (team["ppg"], team["oppPpg"], team["diff"]) == (112.4, 108.1, 4.3)
+
+    def test_standings_survive_new_upstream_column(self, client):
+        from conftest import NBA_STANDINGS_HEADERS
+
+        row = make_standings_row(1, "Boston", "Celtics", "East", 50, 20)
+        payload = standings_payload(
+            [["new"] + row], ["NewColumn"] + NBA_STANDINGS_HEADERS
+        )
+        standings = MagicMock()
+        standings.return_value.get_dict.return_value = payload
+        with patch("routes.scores.leaguestandings.LeagueStandings", standings):
+            team = client.get("/api/standings").json()["east"][0]
+        assert (team["wins"], team["losses"], team["ppg"]) == (50, 20, 112.4)
+        assert team["name"] == "Boston Celtics"
+
+    def test_standings_error_when_upstream_column_removed(self, client):
+        from conftest import NBA_STANDINGS_HEADERS
+
+        idx = NBA_STANDINGS_HEADERS.index("PointsPG")
+        row = make_standings_row(1, "Boston", "Celtics", "East", 50, 20)
+        headers = NBA_STANDINGS_HEADERS[:idx] + NBA_STANDINGS_HEADERS[idx + 1 :]
+        standings = MagicMock()
+        standings.return_value.get_dict.return_value = standings_payload(
+            [row[:idx] + row[idx + 1 :]], headers
+        )
+        with (
+            patch("routes.scores.leaguestandings.LeagueStandings", standings),
+            patch("helpers.decorators.log_exceptions"),
+        ):
+            r = client.get("/api/standings")
+        assert r.status_code == 500
 
 
 LEADERS_HEADERS = [
