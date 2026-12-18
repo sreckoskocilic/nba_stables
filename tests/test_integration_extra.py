@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -1092,19 +1093,32 @@ class TestExecutorTimeouts:
         assert r.status_code == 200
         assert r.json()["players"] == []
 
-    def test_player_tracker_timeout_returns_empty(self, client):
-        with (
-            patch(
-                "routes.players.get_cached_scoreboard",
-                return_value=[{"gameId": "0022400001"}],
-            ),
-            patch("routes.players.executor") as mock_exec,
-            patch("routes.players.log_exceptions"),
-        ):
-            mock_exec.map.side_effect = TimeoutError("timed out")
-            r = client.get(f"/api/players/stats?ids={PLAYER_ID}")
+    def test_player_tracker_keeps_finished_games_when_one_times_out(self, client):
+        release = threading.Event()
+        games = [
+            {"gameId": "0022400001", "gameStatus": 2, "gameTimeUTC": ""},
+            {"gameId": "0022400002", "gameStatus": 2, "gameTimeUTC": ""},
+        ]
+
+        def box(game_id, league_id="00"):
+            if game_id == "0022400002":
+                release.wait(5)
+                raise RuntimeError("released")
+            return make_live_boxscore()
+
+        try:
+            with (
+                patch("routes.players.get_cached_scoreboard", return_value=games),
+                patch("routes.players.get_cached_live_boxscore", side_effect=box),
+                patch("routes.players.STATS_TIMEOUT", 0.2),
+                patch("routes.players.log_exceptions") as log,
+            ):
+                r = client.get(f"/api/players/stats?ids={PLAYER_ID}")
+        finally:
+            release.set()
         assert r.status_code == 200
-        assert r.json()["players"] == []
+        assert [p["id"] for p in r.json()["players"]] == [PLAYER_ID]
+        assert any(c.args[1] == "player_tracker_timeout" for c in log.call_args_list)
 
 
 PLAYOFF_GAME_ID = "0042500101"
@@ -1940,7 +1954,32 @@ class TestFailureNotCached:
                 "routes.players.get_cached_live_boxscore",
                 side_effect=Exception("cdn down"),
             ),
-            patch("routes.players.unfinished_game_ids", return_value=frozenset({gid})),
+            patch(
+                "routes.players.get_cached_scoreboard",
+                return_value=[{"gameId": gid, "gameStatus": 2}],
+            ),
+            patch("routes.players._game_players_from_v3") as v3,
+            patch("routes.players.log_exceptions"),
+            patch("helpers.decorators.log_exceptions"),
+        ):
+            r = client.get(f"/api/games/{gid}/players")
+        assert r.status_code == 500
+        v3.assert_not_called()
+        from helpers.common import cache
+
+        assert cache.get(f"game_players_{gid}") is None
+
+    def test_no_v3_fallback_when_live_scoreboard_also_fails(self, client):
+        gid = "0022500778"
+        with (
+            patch(
+                "routes.players.get_cached_live_boxscore",
+                side_effect=Exception("cdn down"),
+            ),
+            patch(
+                "routes.players.get_cached_scoreboard",
+                side_effect=Exception("cdn down"),
+            ),
             patch("routes.players._game_players_from_v3") as v3,
             patch("routes.players.log_exceptions"),
             patch("helpers.decorators.log_exceptions"),

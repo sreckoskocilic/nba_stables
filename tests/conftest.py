@@ -80,7 +80,7 @@ def _no_career_highs_lookup():
 def _no_live_unfinished_lookup():
     with (
         patch("routes.scores.unfinished_game_ids", return_value=frozenset()),
-        patch("routes.players.unfinished_game_ids", return_value=frozenset()),
+        patch("routes.players.get_cached_scoreboard", return_value=[]),
     ):
         yield
 

@@ -1,5 +1,6 @@
 import asyncio
 import re
+from concurrent.futures import wait
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Path, Query
@@ -29,7 +30,6 @@ from helpers.stats import (
     load_players_with_lower,
     parse_iso_minutes,
     parse_minutes,
-    unfinished_game_ids,
 )
 
 router = APIRouter()
@@ -142,15 +142,14 @@ async def get_player_stats(
                     log_exceptions(ex, f"game_id={game['gameId']}")
                 return None
 
-        try:
-            boxscores = list(
-                executor.map(
-                    fetch_player_boxscore, relevant_games, timeout=STATS_TIMEOUT
-                )
+        futures = [executor.submit(fetch_player_boxscore, g) for g in relevant_games]
+        done, pending = wait(futures, timeout=STATS_TIMEOUT)
+        if pending:
+            log_exceptions(
+                TimeoutError(f"{len(pending)} boxscore(s) timed out"),
+                "player_tracker_timeout",
             )
-        except TimeoutError as ex:
-            log_exceptions(ex, "player_tracker_timeout")
-            boxscores = []
+        boxscores = [f.result() for f in futures if f in done]
 
         for bs in boxscores:
             if not bs:
@@ -207,7 +206,12 @@ async def get_game_players(
             return _game_players_from_live(game_id, league_id=league_id)
         except Exception as ex:
             log_exceptions(ex, f"game_players_live_fallback game_id={game_id}")
-            if game_id in unfinished_game_ids(league_id):
+            unfinished = {
+                g["gameId"]
+                for g in get_cached_scoreboard(league_id)
+                if g["gameStatus"] != 3
+            }
+            if game_id in unfinished:
                 raise
             return _game_players_from_v3(game_id)
 
