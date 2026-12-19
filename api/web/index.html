@@ -243,7 +243,16 @@ body.wnba .nba-only { display: none !important; }
 .bxs .sc { font-weight: 700; color: var(--label); }
 .bxs.short, .dt-p.short { width: auto; min-width: 0; table-layout: auto; }
 .bx-list.short { grid-template-columns: minmax(0, max-content); align-items: start; }
-@container main (min-width: 1000px) { .bx-list.short { grid-template-columns: repeat(2, minmax(0, max-content)); } }
+.bx-list.short .bx-more { display: none; }
+.bxs.short th, .bxs.short td { padding: 2px 6px; }
+.bxs.short .bx-arr { color: var(--text-2); font-weight: 400; padding: 2px 10px; }
+.bxg.open .bx-arr span { display: inline-block; transform: rotate(180deg); }
+@container main (min-width: 1000px) {
+  .bx-list.short { grid-template-columns: repeat(2, minmax(0, max-content)); }
+  .bx-list.short .bxg.open { grid-column: 1 / -1; }
+  .bx-list.short .bxg.open .bx-teams { grid-template-columns: repeat(2, max-content); }
+  .bx-list.short .bxg.open .bx-teams .pt + .pt { border-top: 0; border-left: 1px solid var(--line); }
+}
 .bx-ld { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 5px 10px; font-size: .875rem; color: var(--text-2); border-top: 1px solid var(--hair); }
 .bx-ld b { color: var(--label); font-weight: 600; }
 .bx-more { display: block; width: 100%; text-align: center; padding: 5px 6px 3px; line-height: 1; color: var(--text-2); font-size: .875rem; }
@@ -274,8 +283,6 @@ body.wnba .nba-only { display: none !important; }
 @container main (min-width: 1500px) {
   .bx-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bx-teams .pt + .pt { border-top: 0; border-left: 1px solid var(--line); }
-  .bx-list.short .bx-teams { grid-template-columns: minmax(0, 1fr); }
-  .bx-list.short .bx-teams .pt + .pt { border-top: 1px solid var(--line); border-left: 0; }
   .dt-p { min-width: 0; table-layout: auto; }
 }
 

@@ -1679,10 +1679,10 @@ async function loadBoxscores() {
             .join("")}${tail}</article>`;
         }
         if (_bxShort) {
-          return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs short"><colgroup><col style="width:calc(${teamCh + 1}ch + 10px)"></colgroup><thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG%</th><th class="n">3P%</th><th class="n">REB</th><th class="n">AST</th><th class="n">TO</th></tr></thead><tbody>${teams
+          return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs short"><colgroup><col style="width:calc(${teamCh + 1}ch + 10px)"></colgroup><thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG%</th><th class="n">3P%</th><th class="n">REB</th><th class="n">AST</th><th class="n">TO</th><th class="c bx-arr"><span>▼</span></th></tr></thead><tbody>${teams
             .map((team) => {
               const st = team.stats || {};
-              return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${pct(st.fgPct, 0)}</td><td class="n">${pct(st.threePtPct, 0)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.turnovers)}</td></tr>`;
+              return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${pct(st.fgPct, 0)}</td><td class="n">${pct(st.threePtPct, 0)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.turnovers)}</td><td class="bx-arr"></td></tr>`;
             })
             .join("")}</tbody></table></div></div>${tail}</article>`;
         }
