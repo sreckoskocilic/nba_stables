@@ -399,91 +399,71 @@ async function loadTrackedStats(quiet = false) {
   }
 }
 
-function _renderQuarterGrid(teams) {
-  if (!teams.length || !teams[0].periods || !teams[0].periods.length) return "";
-  const maxPeriods = Math.max(...teams.map((t) => t.periods.length));
-  const headers = [];
-  for (let i = 0; i < maxPeriods; i++) headers.push(i < 4 ? `Q${i + 1}` : `OT${i - 3}`);
-  const rows = teams
-    .map((t) => {
-      const cells = [];
-      for (let i = 0; i < maxPeriods; i++) {
-        const p = t.periods[i];
-        cells.push(`<td class="n">${p ? esc(p.score) : "-"}</td>`);
-      }
-      return `<tr><td class="b">${esc(t.tricode)}</td>${cells.join("")}<td class="n hl">${esc(t.score)}</td></tr>`;
-    })
-    .join("");
-  return `<div class="wrap"><table class="t dt-s"><thead><tr><th>Team</th>${headers.map((h) => `<th class="n">${h}</th>`).join("")}<th class="n">F</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-function _renderGameInfoTable(body) {
-  const rows = [];
-  if (body.arena) rows.push(`<tr><td class="k">Arena</td><td>${esc(body.arena)}</td></tr>`);
-  if (body.attendance)
-    rows.push(`<tr><td class="k">Attendance</td><td>${esc(body.attendance.toLocaleString("en-US"))}</td></tr>`);
-  if (body.officials && body.officials.length)
-    rows.push(`<tr><td class="k">Officials</td><td>${body.officials.map((o) => esc(o.name)).join(", ")}</td></tr>`);
-  if (body.leadChanges != null) rows.push(`<tr><td class="k">Lead changes</td><td>${esc(body.leadChanges)}</td></tr>`);
-  if (body.timesTied != null) rows.push(`<tr><td class="k">Times tied</td><td>${esc(body.timesTied)}</td></tr>`);
-  if (!rows.length) return "";
-  return `<div class="wrap"><table class="t dt-s info"><tbody>${rows.join("")}</tbody></table></div>`;
-}
 const _FLOW_COLS = [
-  ["paint", "Paint"],
-  ["secondChance", "2nd Chance"],
-  ["fastBreak", "Fast Break"],
-  ["offTurnovers", "Off TO"],
-  ["bench", "Bench"],
-  ["biggestLead", "Big Lead"],
-  ["biggestRun", "Big Run"],
+  ["paint", "PA", "Points in the paint"],
+  ["secondChance", "2C", "Second chance points"],
+  ["fastBreak", "FB", "Fast break points"],
+  ["offTurnovers", "TP", "Points off turnovers"],
+  ["bench", "BP", "Bench points"],
+  ["biggestLead", "BL", "Biggest lead"],
+  ["biggestRun", "BR", "Biggest run"],
 ];
-function _renderFlowTable(teams) {
-  if (!teams.some((t) => t.flow)) return "";
-  const rows = teams
-    .map(
-      (t) =>
-        `<tr><td class="b">${esc(t.tricode)}</td>${_FLOW_COLS.map(([k]) => `<td class="c">${safeVal(t.flow?.[k])}</td>`).join("")}</tr>`,
-    )
-    .join("");
-  return `<div class="wrap"><table class="t dt-s"><thead><tr><th>Team</th>${_FLOW_COLS.map(([, h]) => `<th class="c">${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
-}
 function _renderTopRow(body) {
-  const quarters = _renderQuarterGrid(body.teams);
-  const flow = _renderFlowTable(body.teams);
-  const info = _renderGameInfoTable(body);
-  if (!quarters && !flow && !info) return "";
-  return `<div class="bx-strip"><div class="bx-meta">${quarters}${flow}${info}</div></div>`;
+  const teams = body.teams || [];
+  const periods = Math.max(0, ...teams.map((t) => (t.periods || []).length));
+  const flow = teams.some((t) => t.flow);
+  const pHeads = Array.from({ length: periods }, (_, i) => (i < 4 ? `Q${i + 1}` : `OT${i - 3}`));
+  const game = body.leadChanges != null || body.timesTied != null;
+  const gameCells = `<td class="n sep" rowspan="${teams.length}">${safeVal(body.leadChanges)}</td><td class="n" rowspan="${teams.length}">${safeVal(body.timesTied)}</td>`;
+  const table =
+    teams.length && (periods || flow || game)
+      ? `<div class="wrap"><table class="t dt-s"><thead><tr><th>Team</th>${periods ? '<th class="n">F</th>' : ""}${pHeads.map((h) => `<th class="n">${h}</th>`).join("")}${flow ? _FLOW_COLS.map(([, h, title], i) => `<th class="n${i === 0 && periods ? " sep" : ""}" title="${title}">${h}</th>`).join("") : ""}${game ? '<th class="n sep" title="Lead changes">LC</th><th class="n" title="Times tied">TT</th>' : ""}</tr></thead><tbody>${teams
+          .map(
+            (t, ti) =>
+              `<tr><td class="b">${esc(t.tricode)}</td>${periods ? `<td class="n hl">${esc(t.score)}</td>` : ""}${pHeads.map((_, i) => `<td class="n">${t.periods?.[i] ? esc(t.periods[i].score) : "-"}</td>`).join("")}${flow ? _FLOW_COLS.map(([k], i) => `<td class="n${i === 0 && periods ? " sep" : ""}">${safeVal(t.flow?.[k])}</td>`).join("") : ""}${game && ti === 0 ? gameCells : ""}</tr>`,
+          )
+          .join("")}</tbody></table></div>`
+      : "";
+  const info = [];
+  if (body.arena) info.push(["Arena", esc(body.arena)]);
+  if (body.attendance) info.push(["Attendance", esc(body.attendance.toLocaleString("en-US"))]);
+  if (body.officials && body.officials.length) info.push(["Officials", body.officials.map((o) => esc(o.name)).join(", ")]);
+  const infoHtml = info.length
+    ? `<div class="bx-info">${info.map(([k, v]) => `<span><span class="m">${k}</span> ${v}</span>`).join("")}</div>`
+    : "";
+  if (!table && !infoHtml) return "";
+  return `<div class="bx-strip">${table}${infoHtml}</div>`;
 }
 const _signed = (v) => (v > 0 ? `+${v}` : esc(v ?? "-"));
-const _shot = (made, p) => `${safeVal(made)} <span class="od">(${pct(p, 0)})</span>`;
 function _renderTeamPlayersShort(team, nameCh) {
   const players = team.players.filter((p) => p.minutes !== "0:00" && p.minutes !== "0" && p.minutes !== 0);
   const cols = _BX_PLAYER_COLS.filter(([k]) => _bxCfg.player.includes(k));
-  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p short"><colgroup><col style="width:calc(${nameCh}ch + 24px)"></colgroup><thead><tr><th>Player</th>${cols.map(([, h]) => `<th class="n">${h}</th>`).join("")}</tr></thead><tbody>${players
+  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p short"><colgroup><col style="width:calc(${nameCh}ch + 24px)">${cols.map(([, , , w]) => _bxCol(w)).join("")}</colgroup><thead><tr><th>Player</th>${cols.map(([, h]) => `<th class="n">${h}</th>`).join("")}</tr></thead><tbody>${players
     .map(
       (p) =>
         `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td>${cols.map(([, , f]) => `<td class="n">${f(p)}</td>`).join("")}</tr>`,
     )
     .join("")}</tbody></table></div></div>`;
 }
-function _renderTeamPlayers(team) {
+function _renderTeamPlayers(team, nameCh) {
   const players = team.players.filter((p) => p.minutes !== "0:00" && p.minutes !== "0" && p.minutes !== 0);
-  const inactive = team.inactive || [];
+  const inactive = (team.inactive || []).filter((i) => !/g league|two-way/i.test(i.reason ?? ""));
   const out = inactive.length
     ? `<div class="pt-out"><span class="m">Inactive:</span> ${inactive.map((i) => `${_pLink(i.playerId, i.name)} <span class="m">(${esc(i.reason)})</span>`).join(", ")}</div>`
     : "";
-  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p"><colgroup><col style="width:26ch">${"<col>".repeat(5)}<col style="width:11ch">${"<col>".repeat(7)}</colgroup><thead><tr><th>Player</th><th class="n">MIN</th><th class="n">PTS</th><th class="n">REB</th><th class="n">OR</th><th class="n">AST</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th><th class="n">PF</th><th class="n">+/-</th></tr></thead><tbody>${players
+  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p"><colgroup><col style="width:calc(${nameCh}ch + 24px)">${[5, 3, 3, 3, 3, 5, 5, 5, 3, 3, 3, 3, 3].map(_bxCol).join("")}</colgroup><thead><tr><th>Player</th><th class="n">MIN</th><th class="n">PTS</th><th class="n">REB</th><th class="n">OR</th><th class="n">AST</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th><th class="n">PF</th><th class="n">+/-</th></tr></thead><tbody>${players
     .map(
       (p) =>
-        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td><td class="n m2">${esc(p.minutes)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)}</td><td class="n od">${esc(p.offRebounds)}</td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${_shot(p.fg, p.fgPct)}</td><td class="n">${esc(p.threePt)}</td><td class="n">${esc(p.ft)}</td><td class="n">${statVal("steals", p.steals)}</td><td class="n">${statVal("blocks", p.blocks)}</td><td class="n">${esc(p.turnovers)}</td><td class="n">${esc(p.fouls)}</td><td class="n">${_signed(p.plusMinus)}</td></tr>`,
+        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td><td class="n m2">${esc(p.minutes)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)}</td><td class="n od">${esc(p.offRebounds)}</td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${esc(p.fg)}</td><td class="n">${esc(p.threePt)}</td><td class="n">${esc(p.ft)}</td><td class="n">${statVal("steals", p.steals)}</td><td class="n">${statVal("blocks", p.blocks)}</td><td class="n">${esc(p.turnovers)}</td><td class="n">${esc(p.fouls)}</td><td class="n">${_signed(p.plusMinus)}</td></tr>`,
     )
     .join("")}</tbody></table></div>${out}</div>`;
 }
+const _bxNameCh = (d) => Math.max(...d.teams.flatMap((t) => t.players.map((p) => String(p.name ?? "").length)));
 function _bxDetHtml(d) {
-  const nameCh = Math.max(...d.teams.flatMap((t) => t.players.map((p) => String(p.name ?? "").length)));
+  const nameCh = _bxNameCh(d);
   return (
     (_bxShort ? "" : _renderTopRow(d)) +
-    `<div class="bx-teams">${d.teams.map((t) => (_bxShort ? _renderTeamPlayersShort(t, nameCh) : _renderTeamPlayers(t))).join("")}</div>`
+    `<div class="bx-teams">${d.teams.map((t) => (_bxShort ? _renderTeamPlayersShort(t, nameCh) : _renderTeamPlayers(t, nameCh))).join("")}</div>`
   );
 }
 async function toggleGameDetails(gameId, card) {
@@ -1549,7 +1529,7 @@ async function toggleSgBox(gameId, btn) {
     const r = await _fetchWithAbort("sgBox_" + gameId, `/api/games/${encodeURIComponent(gameId)}/players`),
       d = await r.json();
     if (!r.ok) throw new Error(d.detail);
-    box.innerHTML = _renderTopRow(d) + `<div class="bx-teams">${d.teams.map(_renderTeamPlayers).join("")}</div>`;
+    box.innerHTML = _renderTopRow(d) + `<div class="bx-teams">${d.teams.map((t) => _renderTeamPlayers(t, _bxNameCh(d))).join("")}</div>`;
     box.dataset.loaded = "1";
   } catch {
     box.innerHTML = '<p class="m det-msg">Error loading box score</p>';
@@ -1619,34 +1599,35 @@ function toggleHighDetails(idx, btn) {
   btn.setAttribute("aria-expanded", String(!row.hidden));
 }
 
+const _bxCol = (ch) => `<col style="width:calc(${ch}ch + 12px)">`;
 const _BX_TEAM_COLS = [
-  ["fg", "FG", (s) => esc(s.fg ?? "-")],
-  ["fgPct", "FG%", (s) => pct(s.fgPct, 0)],
-  ["threePt", "3 PT", (s) => esc(s.threePt ?? "-")],
-  ["threePtPct", "3P%", (s) => pct(s.threePtPct, 0)],
-  ["ft", "FT", (s) => esc(s.ft ?? "-")],
-  ["ftPct", "FT%", (s) => pct(s.ftPct, 0)],
-  ["rebounds", "REB", (s) => safeVal(s.rebounds)],
-  ["assists", "AST", (s) => safeVal(s.assists)],
-  ["steals", "STL", (s) => safeVal(s.steals)],
-  ["blocks", "BLK", (s) => safeVal(s.blocks)],
-  ["turnovers", "TO", (s) => safeVal(s.turnovers)],
+  ["fg", "FG", (s) => esc(s.fg ?? "-"), 5],
+  ["fgPct", "FG%", (s) => pct(s.fgPct, 0), 4],
+  ["threePt", "3 PT", (s) => esc(s.threePt ?? "-"), 5],
+  ["threePtPct", "3P%", (s) => pct(s.threePtPct, 0), 4],
+  ["ft", "FT", (s) => esc(s.ft ?? "-"), 5],
+  ["ftPct", "FT%", (s) => pct(s.ftPct, 0), 4],
+  ["rebounds", "REB", (s) => safeVal(s.rebounds), 3],
+  ["assists", "AST", (s) => safeVal(s.assists), 3],
+  ["steals", "STL", (s) => safeVal(s.steals), 3],
+  ["blocks", "BLK", (s) => safeVal(s.blocks), 3],
+  ["turnovers", "TO", (s) => safeVal(s.turnovers), 3],
 ];
 const _BX_PLAYER_COLS = [
-  ["minutes", "MIN", (p) => esc(p.minutes)],
-  ["points", "PTS", (p) => statVal("points", p.points)],
-  ["rebounds", "REB", (p) => statVal("rebounds", p.rebounds)],
-  ["offRebounds", "OR", (p) => esc(p.offRebounds)],
-  ["assists", "AST", (p) => statVal("assists", p.assists)],
-  ["fg", "FG", (p) => esc(p.fg)],
-  ["fgPct", "FG%", (p) => pct(p.fgPct, 0)],
-  ["threePt", "3 PT", (p) => esc(p.threePt)],
-  ["ft", "FT", (p) => esc(p.ft)],
-  ["steals", "STL", (p) => statVal("steals", p.steals)],
-  ["blocks", "BLK", (p) => statVal("blocks", p.blocks)],
-  ["turnovers", "TO", (p) => esc(p.turnovers)],
-  ["fouls", "PF", (p) => esc(p.fouls)],
-  ["plusMinus", "+/-", (p) => _signed(p.plusMinus)],
+  ["minutes", "MIN", (p) => esc(p.minutes), 5],
+  ["points", "PTS", (p) => statVal("points", p.points), 3],
+  ["rebounds", "REB", (p) => statVal("rebounds", p.rebounds), 3],
+  ["offRebounds", "OR", (p) => esc(p.offRebounds), 3],
+  ["assists", "AST", (p) => statVal("assists", p.assists), 3],
+  ["fg", "FG", (p) => esc(p.fg), 5],
+  ["fgPct", "FG%", (p) => pct(p.fgPct, 0), 4],
+  ["threePt", "3 PT", (p) => esc(p.threePt), 5],
+  ["ft", "FT", (p) => esc(p.ft), 5],
+  ["steals", "STL", (p) => statVal("steals", p.steals), 3],
+  ["blocks", "BLK", (p) => statVal("blocks", p.blocks), 3],
+  ["turnovers", "TO", (p) => esc(p.turnovers), 3],
+  ["fouls", "PF", (p) => esc(p.fouls), 3],
+  ["plusMinus", "+/-", (p) => _signed(p.plusMinus), 3],
 ];
 const _BX_MAX = { team: 5, player: 7 };
 const _BX_DEFAULT = {
@@ -1708,7 +1689,7 @@ _bxCfgEl.addEventListener("change", (e) => {
 const _bxCols = (teamCh) =>
   `<colgroup><col style="width:calc(${teamCh + 1}ch + 10px)">` +
   '<col style="width:calc(5ch + 16px)">' +
-  '<col style="width:calc(11ch + 16px)">'.repeat(3) +
+  '<col style="width:calc(6ch + 16px)">'.repeat(3) +
   '<col style="width:calc(3ch + 16px)">'.repeat(5) +
   "</colgroup>";
 let _bxGames = [];
@@ -1745,7 +1726,7 @@ function _renderBoxscores(fresh = false) {
           .join("")}${tail}</article>`;
       }
       if (_bxShort) {
-        return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs short"><colgroup><col style="width:calc(${teamCh + 1}ch + 10px)"></colgroup><thead><tr><th>Team</th><th class="n">Score</th>${teamCols.map(([, h]) => `<th class="n">${h}</th>`).join("")}<th class="c bx-arr"><span>▼</span></th></tr></thead><tbody>${teams
+        return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs short"><colgroup><col style="width:calc(${teamCh + 1}ch + 10px)">${_bxCol(5)}${teamCols.map(([, , , w]) => _bxCol(w)).join("")}<col style="width:calc(1ch + 20px)"></colgroup><thead><tr><th>Team</th><th class="n">Score</th>${teamCols.map(([, h]) => `<th class="n">${h}</th>`).join("")}<th class="c bx-arr"><span>▼</span></th></tr></thead><tbody>${teams
           .map((team) => {
             const st = team.stats || {};
             return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td>${teamCols.map(([, , f]) => `<td class="n">${f(st)}</td>`).join("")}<td class="bx-arr"></td></tr>`;
@@ -1755,7 +1736,7 @@ function _renderBoxscores(fresh = false) {
       return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs">${bxCols}<thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th></tr></thead><tbody>${teams
         .map((team) => {
           const st = team.stats || {};
-          return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${_shot(st.fg, st.fgPct)}</td><td class="n">${_shot(st.threePt, st.threePtPct)}</td><td class="n">${_shot(st.ft, st.ftPct)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td></tr>`;
+          return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${safeVal(st.fg)}</td><td class="n">${safeVal(st.threePt)}</td><td class="n">${safeVal(st.ft)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td></tr>`;
         })
         .join("")}</tbody></table></div></div>${leaders}${tail}</article>`;
     })
