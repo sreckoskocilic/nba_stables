@@ -151,6 +151,7 @@ body.wnba .nba-only { display: none !important; }
 .league button { height: 24px; font-size: .895rem; font-weight: 600; padding: 0 12px; }
 .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: 4px; font-size: .975rem; color: var(--text); flex: none; }
 .btn:hover { background: var(--btn-h); border-color: #3d4b42; }
+.btn.tgl[aria-pressed="true"] { background: var(--active); color: var(--mint); font-weight: 600; }
 .btn-p { height: 36px; padding: 0 20px; border-radius: 4px; font-size: 1.125rem; font-weight: 600; color: var(--mint); background: var(--active); border: 1px solid #2f5a44; flex: none; }
 .btn-p:hover { background: #22372b; }
 .mini { font-size: .875rem; padding: 1px 8px; border: 1px solid var(--line); border-radius: 4px; color: var(--text-2); }
@@ -240,6 +241,9 @@ body.wnba .nba-only { display: none !important; }
 .bxs td { padding: 4px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bxs .tm { font-weight: 600; }
 .bxs .sc { font-weight: 700; color: var(--label); }
+.bxs.short, .dt-p.short { width: auto; min-width: 0; table-layout: auto; }
+.bx-list.short { grid-template-columns: minmax(0, max-content); align-items: start; }
+@container main (min-width: 1000px) { .bx-list.short { grid-template-columns: repeat(2, minmax(0, max-content)); } }
 .bx-ld { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 5px 10px; font-size: .875rem; color: var(--text-2); border-top: 1px solid var(--hair); }
 .bx-ld b { color: var(--label); font-weight: 600; }
 .bx-more { display: block; width: 100%; text-align: center; padding: 5px 6px 3px; line-height: 1; color: var(--text-2); font-size: .875rem; }
@@ -270,6 +274,8 @@ body.wnba .nba-only { display: none !important; }
 @container main (min-width: 1500px) {
   .bx-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bx-teams .pt + .pt { border-top: 0; border-left: 1px solid var(--line); }
+  .bx-list.short .bx-teams { grid-template-columns: minmax(0, 1fr); }
+  .bx-list.short .bx-teams .pt + .pt { border-top: 1px solid var(--line); border-left: 0; }
   .dt-p { min-width: 0; table-layout: auto; }
 }
 
@@ -514,7 +520,7 @@ tr.pg > td { background: rgba(201, 214, 154, .16); }
 </section>
 
 <section class="view" id="v-boxscores">
-<div class="vh"><h1>Box Scores</h1><button class="btn" data-action="loadBoxscores" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><div class="seg" id="bxDates" role="group" aria-label="Box score date"><button class="on" aria-pressed="true" data-offset="0">Today</button><button aria-pressed="false" data-offset="1">-1d</button><button aria-pressed="false" data-offset="2">-2d</button><button aria-pressed="false" data-offset="3">-3d</button><button aria-pressed="false" data-offset="4">-4d</button><button aria-pressed="false" data-offset="5">-5d</button><button aria-pressed="false" data-offset="6">-6d</button><button aria-pressed="false" data-offset="7">-7d</button></div></div>
+<div class="vh"><h1>Box Scores</h1><button class="btn" data-action="loadBoxscores" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><button class="btn tgl" id="bxShort" data-action="toggleBxShort" aria-pressed="false">Shortened</button><div class="seg" id="bxDates" role="group" aria-label="Box score date"><button class="on" aria-pressed="true" data-offset="0">Today</button><button aria-pressed="false" data-offset="1">-1d</button><button aria-pressed="false" data-offset="2">-2d</button><button aria-pressed="false" data-offset="3">-3d</button><button aria-pressed="false" data-offset="4">-4d</button><button aria-pressed="false" data-offset="5">-5d</button><button aria-pressed="false" data-offset="6">-6d</button><button aria-pressed="false" data-offset="7">-7d</button></div></div>
 <div id="boxscoresContent"><div class="loading"><span class="spin"></span>Loading box scores...</div></div>
 </section>
 
