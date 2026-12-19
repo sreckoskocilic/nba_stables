@@ -704,6 +704,43 @@ class TestFetchSingleBoxscore:
         assert laker_team["leader"]["name"] == "LeBron James"
         assert laker_team["leader"]["points"] == 35
 
+    def test_leader_from_live_players_beats_stale_leaders(self):
+        from conftest import make_live_player
+
+        home = {
+            **self._TEAM_A,
+            "players": [
+                make_live_player(person_id=1, name="Bench Guy", points=4),
+                make_live_player(
+                    person_id=2, name="Inactive", status="INACTIVE", points=50
+                ),
+                make_live_player(
+                    person_id=3, name="Star", points=31, reboundsTotal=9, assists=4
+                ),
+            ],
+        }
+        data = self._mock_live_bs(home, self._TEAM_B)
+        leaders = [["LeBron James", 35, 8, 7, 101, 2544]]
+        with patch("helpers.stats.get_cached_live_boxscore", return_value=data):
+            result = fetch_single_boxscore("0022300001", leaders)
+        assert result["teams"][0]["leader"] == {
+            "playerId": 3,
+            "name": "Star",
+            "points": 31,
+            "rebounds": 9,
+            "assists": 4,
+        }
+
+    def test_leader_falls_back_when_no_live_points(self):
+        from conftest import make_live_player
+
+        home = {**self._TEAM_A, "players": [make_live_player(points=0)]}
+        data = self._mock_live_bs(home, self._TEAM_B)
+        leaders = [["LeBron James", 35, 8, 7, 101, 2544]]
+        with patch("helpers.stats.get_cached_live_boxscore", return_value=data):
+            result = fetch_single_boxscore("0022300001", leaders)
+        assert result["teams"][0]["leader"]["name"] == "LeBron James"
+
     def test_leader_not_matched_uses_defaults(self):
         result = self._call(leaders_data=[])
         assert result["teams"][0]["leader"] == {

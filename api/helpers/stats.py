@@ -577,7 +577,21 @@ def fetch_single_boxscore(
                 "assists": 0,
             }
             ld = leaders_by_team.get(team_id)
-            if ld:
+            top = max(
+                (p for p in team.get("players", []) if p.get("status") == "ACTIVE"),
+                key=lambda p: p["statistics"]["points"],
+                default=None,
+            )
+            if top and top["statistics"]["points"] > 0:
+                ts = top["statistics"]
+                leader = {
+                    "playerId": top.get("personId"),
+                    "name": fix_encoding(top["name"]),
+                    "points": ts["points"],
+                    "rebounds": ts["reboundsTotal"],
+                    "assists": ts["assists"],
+                }
+            elif ld:
                 leader = {
                     "playerId": ld[_CL_PERSON_ID],
                     "name": ld[_CL_PLAYER_NAME],
