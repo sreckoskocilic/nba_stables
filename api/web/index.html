@@ -229,6 +229,28 @@ body.wnba .nba-only { display: none !important; }
 .sb .ldn { font-size: .875rem; color: var(--text-2); }
 .sb td.n:not(.sc) { font-size: .875rem; color: var(--text-2); min-width: 30px; }
 .sb td.rec { color: var(--muted); }
+.eb-list { display: grid; gap: 10px; max-width: 760px; }
+.eb { border: 1px solid var(--hair); border-radius: 4px; background: var(--panel); }
+.eb-top { display: grid; grid-template-columns: 1fr auto minmax(110px, auto) auto 1fr 20px; align-items: center; gap: 4px 16px; width: 100%; padding: 8px 10px; }
+.eb-top:hover { background: var(--active); }
+.eb-tm { font-size: 1.25rem; font-weight: 700; color: var(--text-2); text-align: left; }
+.eb-tm.h { text-align: right; }
+.eb-sc { font-size: 2rem; font-weight: 700; line-height: 1; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.eb-sc.lead { color: var(--label); }
+.eb-arr { color: var(--text-2); }
+.eb-teams { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--hair); }
+.eb-teams > * + * { border-left: 1px solid var(--line); }
+.eb-five { width: 100%; table-layout: fixed; font-size: .945rem; }
+.eb-five th { font-size: .805rem; padding: 4px 8px; }
+.eb-five th:first-child { text-align: left; }
+.eb-five td { padding: 3px 8px; white-space: nowrap; }
+.eb-five .pl { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.eb-five col.s { width: 44px; }
+@container main (max-width: 600px) {
+  .eb-top { gap: 4px 10px; }
+  .eb-teams { grid-template-columns: minmax(0, 1fr); }
+  .eb-teams > * + * { border-left: 0; border-top: 1px solid var(--line); }
+}
 
 .bx-list { display: grid; gap: 10px; grid-template-columns: minmax(0, max-content); align-items: start; }
 @container main (min-width: 2300px) { .bx-list { grid-template-columns: repeat(2, minmax(0, max-content)); } }
@@ -527,7 +549,7 @@ tr.pg > td { background: rgba(201, 214, 154, .16); }
 <main class="main" id="main">
 
 <section class="view on" id="v-scoreboard">
-<div class="vh"><h1>Live Scoreboard</h1><button class="btn" data-action="loadScoreboard" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><span class="vh-date" id="sbDate"></span></div>
+<div class="vh"><h1>Live Scoreboard</h1><button class="btn" data-action="loadScoreboard" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><button class="btn tgl" id="sbExt" data-action="toggleSbExt" aria-pressed="false">Extended</button><span class="vh-date" id="sbDate"></span></div>
 <div id="scoreboardContent"><div class="loading"><span class="spin"></span>Loading games...</div></div>
 </section>
 

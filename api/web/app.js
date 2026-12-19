@@ -1299,6 +1299,76 @@ async function toggleTdGames(playerId, btn) {
   }
 }
 
+let _sbExt = _lsGet("sbExt") === "1",
+  _sbGames = [];
+const _sbBoards = new Map();
+const _sbCollapsed = new Set(safeParse(_lsGet("sbCollapsed"), []));
+const _sbExtBtn = document.getElementById("sbExt");
+_sbExtBtn.setAttribute("aria-pressed", String(_sbExt));
+// postponement has no status code of its own, only the text
+const _sbOff = (g) => /^(ppd|postponed|cancel)/i.test(String(g.status ?? "").trim());
+const _sbLive = () => _sbGames.filter((g) => g.gameStatus === 2 && !_sbOff(g));
+async function _sbLoadBoards(ids) {
+  await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const r = await _fetchWithAbort("sbBoard_" + id, `/api/games/${encodeURIComponent(id)}/players`);
+        if (r.ok) _sbBoards.set(id, await r.json());
+      } catch {}
+    }),
+  );
+}
+function _sbFiveHtml(team) {
+  const five = (team?.players || []).filter((p) => p.onCourt);
+  if (!five.length) return '<p class="m det-msg">-</p>';
+  return `<table class="t eb-five"><colgroup><col><col class="s"><col class="s"><col class="s"><col class="s"></colgroup><thead><tr><th>${esc(team.tricode)}</th><th class="n">PTS</th><th class="n">REB</th><th class="n">AST</th><th class="n">PF</th></tr></thead><tbody>${five
+    .map(
+      (p) =>
+        `<tr><td class="pl" title="${escAttr(p.name)}">${_pLink(p.playerId, p.name)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)}</td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${safeVal(p.fouls)}</td></tr>`,
+    )
+    .join("")}</tbody></table>`;
+}
+function _sbBoardHtml(g) {
+  const id = g.gameId,
+    col = _sbCollapsed.has(id),
+    d = _sbBoards.get(id);
+  const h = g.homeTeam,
+    a = g.awayTeam;
+  const hs = parseInt(h?.score, 10),
+    as = parseInt(a?.score, 10);
+  const top = `<button type="button" class="eb-top" data-action="toggleSbBoard" data-game-id="${escAttr(id)}" aria-expanded="${!col}"><span class="eb-tm h" title="${escAttr(h?.name ?? "")}">${esc(h?.tricode ?? "-")}</span><span class="eb-sc${hs > as ? " lead" : ""}">${safeVal(h?.score)}</span><span class="st st-live">${esc(g.status ?? "")}</span><span class="eb-sc${as > hs ? " lead" : ""}">${safeVal(a?.score)}</span><span class="eb-tm" title="${escAttr(a?.name ?? "")}">${esc(a?.tricode ?? "-")}</span><span class="eb-arr" aria-hidden="true">${col ? "▾" : "▴"}</span></button>`;
+  const team = (t, i) => d?.teams?.find((x) => x.tricode && x.tricode === t?.tricode) ?? d?.teams?.[i];
+  const body = col
+    ? ""
+    : d
+    ? `<div class="eb-teams">${_sbFiveHtml(team(h, 0))}${_sbFiveHtml(team(a, 1))}</div>`
+    : '<p class="m det-msg">Player stats unavailable</p>';
+  return `<div class="eb" data-game-id="${escAttr(id)}">${top}${body}</div>`;
+}
+function _renderSbBoards() {
+  const live = _sbLive();
+  document.getElementById("scoreboardContent").innerHTML = live.length
+    ? `<div class="eb-list">${live.map(_sbBoardHtml).join("")}</div>`
+    : emptyHtml("No Live Games", "Turn off Extended to see all games");
+}
+function toggleSbExt() {
+  _sbExt = !_sbExt;
+  _lsSet("sbExt", _sbExt ? "1" : "0");
+  _sbExtBtn.setAttribute("aria-pressed", String(_sbExt));
+  loadScoreboard();
+}
+async function toggleSbBoard(id) {
+  const opening = _sbCollapsed.delete(id);
+  if (!opening) _sbCollapsed.add(id);
+  const ids = new Set(_sbGames.map((g) => g.gameId));
+  _lsSet("sbCollapsed", JSON.stringify([..._sbCollapsed].filter((x) => ids.has(x))));
+  if (opening) {
+    const box = document.querySelector(`.eb[data-game-id="${CSS.escape(id)}"]`);
+    if (box) box.insertAdjacentHTML("beforeend", loadingHtml("Loading players...", true));
+    await _sbLoadBoards([id]);
+  }
+  if (_sbExt && _activeView() === "scoreboard") _renderSbBoards();
+}
 async function loadScoreboard(quiet = false) {
   const content = document.getElementById("scoreboardContent");
   const dateEl = document.getElementById("sbDate");
@@ -1317,8 +1387,15 @@ async function loadScoreboard(quiet = false) {
       sbDate && !isNaN(sbDate)
         ? sbDate.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })
         : "";
+    _sbGames = games;
     if (games.length === 0) {
       content.innerHTML = emptyHtml("No Games Today", "Check back later for live games");
+      return;
+    }
+    if (_sbExt) {
+      await _sbLoadBoards(_sbLive().map((g) => g.gameId).filter((id) => !_sbCollapsed.has(id)));
+      if (league !== currentLeague) return;
+      _renderSbBoards();
       return;
     }
     const leaderCells = (leader, sched) =>
@@ -1341,9 +1418,7 @@ async function loadScoreboard(quiet = false) {
         const homeCls = decided ? (homeScore > awayScore ? "win" : "lose") : "";
         const awayCls = decided ? (awayScore > homeScore ? "win" : "lose") : "";
         const statusRaw = String(game.status ?? "");
-        // postponement has no status code of its own, only the text
-        const off = /^(ppd|postponed|cancel)/i.test(statusRaw.trim());
-        const sched = off || game.gameStatus === 1;
+        const sched = _sbOff(game) || game.gameStatus === 1;
         const stCls = sched ? "st-sched" : game.gameStatus === 3 ? "st-final" : "st-live";
         const score = (team) => (sched ? "" : safeVal(team?.score));
         const s = game.series;
@@ -1813,6 +1888,8 @@ async function loadBoxscores() {
 const _ACTIONS = {
   loadScoreboard: () => loadScoreboard(),
   loadBoxscores: () => loadBoxscores(),
+  toggleSbExt: () => toggleSbExt(),
+  toggleSbBoard: (t) => toggleSbBoard(t.dataset.gameId),
   toggleBxShort: () => toggleBxShort(),
   toggleBxCfg: () => toggleBxCfg(),
   loadLeaders: () => loadLeaders(),
