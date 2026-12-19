@@ -205,6 +205,7 @@ function _poller(view, load) {
 }
 const _sbPoll = _poller("scoreboard", loadScoreboard);
 const _trPoll = _poller("tracker", loadTrackedStats);
+const _bxPoll = _poller("boxscores", () => _bxLiveRefresh());
 
 const _navRows = Array.from(document.querySelectorAll(".row[data-view]"));
 const _views = Array.from(document.querySelectorAll("section.view"));
@@ -466,10 +467,34 @@ function _bxDetHtml(d) {
     `<div class="bx-teams">${d.teams.map((t) => (_bxShort ? _renderTeamPlayersShort(t, nameCh) : _renderTeamPlayers(t, nameCh))).join("")}</div>`
   );
 }
+const _bxLiveIds = () =>
+  [...document.querySelectorAll("#boxscoresContent .bxg.open")]
+    .map((c) => c.dataset.gameId)
+    .filter((id) => _bxDetails.has(id) && !String(_bxDetails.get(id).status ?? "").startsWith("Final"));
+const _bxArm = () => (_bxLiveIds().length ? _bxPoll.arm() : _bxPoll.stop());
+async function _bxLiveRefresh() {
+  const ids = _bxLiveIds();
+  if (!ids.length) return _bxPoll.stop();
+  const league = currentLeague,
+    offset = currentBoxscoreOffset;
+  try {
+    for (const id of ids) {
+      const r = await _fetchWithAbort("bxLive_" + id, `/api/games/${encodeURIComponent(id)}/players`);
+      if (r.ok) _bxDetails.set(id, await r.json());
+    }
+    const r = await _fetchWithAbort("bxLive", `/api/boxscores?days_offset=${offset}${leagueParam()}`);
+    const data = await r.json();
+    if (league !== currentLeague || offset !== currentBoxscoreOffset) return;
+    if (r.ok && Array.isArray(data.boxscores) && data.boxscores.length) _bxGames = data.boxscores;
+    _renderBoxscores();
+  } catch {}
+  _bxArm();
+}
 async function toggleGameDetails(gameId, card) {
   const det = card.querySelector(".bx-det");
   if (card.classList.contains("open")) {
     card.classList.remove("open");
+    _bxArm();
     return;
   }
   det.innerHTML = loadingHtml("Loading player stats...", true);
@@ -477,8 +502,10 @@ async function toggleGameDetails(gameId, card) {
   try {
     const r = await _fetchWithAbort("gameDetails_" + gameId, `/api/games/${encodeURIComponent(gameId)}/players`),
       d = await r.json();
+    if (!r.ok) throw new Error(d.detail);
     _bxDetails.set(gameId, d);
     det.innerHTML = _bxDetHtml(d);
+    _bxArm();
   } catch {
     det.innerHTML = '<p class="m det-msg">Error loading player stats</p>';
   }
@@ -1753,6 +1780,7 @@ async function loadBoxscores() {
   const content = document.getElementById("boxscoresContent");
   content.innerHTML = loadingHtml("Loading box scores...");
   _bxDetails.clear();
+  _bxPoll.stop();
   const league = currentLeague;
   try {
     const response = await _fetchWithAbort(
