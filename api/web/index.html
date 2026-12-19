@@ -244,6 +244,12 @@ body.wnba .nba-only { display: none !important; }
 .bxs.short, .dt-p.short { width: auto; min-width: 0; table-layout: auto; }
 .bx-list.short { grid-template-columns: minmax(0, max-content); align-items: start; }
 .bx-list.short .bx-more { display: none; }
+.bx-cfg { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 10px; }
+.bx-cfg fieldset { margin: 0; padding: 6px 10px 8px; border: 1px solid var(--line); border-radius: 4px; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: 640px; }
+.bx-cfg legend { padding: 0 4px; font-size: .875rem; font-weight: 700; color: var(--th); }
+.bx-cfg label { font-size: .925rem; white-space: nowrap; cursor: pointer; }
+.bx-cfg input { accent-color: var(--mint); }
+.bx-cfg label:has(input:disabled) { color: var(--muted); cursor: not-allowed; }
 .bxs.short th, .bxs.short td { padding: 2px 6px; }
 .bxs.short .bx-arr { color: var(--text-2); font-weight: 400; padding: 2px 10px; }
 .bxg.open .bx-arr span { display: inline-block; transform: rotate(180deg); }
@@ -527,7 +533,8 @@ tr.pg > td { background: rgba(201, 214, 154, .16); }
 </section>
 
 <section class="view" id="v-boxscores">
-<div class="vh"><h1>Box Scores</h1><button class="btn" data-action="loadBoxscores" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><button class="btn tgl" id="bxShort" data-action="toggleBxShort" aria-pressed="false">Shortened</button><div class="seg" id="bxDates" role="group" aria-label="Box score date"><button class="on" aria-pressed="true" data-offset="0">Today</button><button aria-pressed="false" data-offset="1">-1d</button><button aria-pressed="false" data-offset="2">-2d</button><button aria-pressed="false" data-offset="3">-3d</button><button aria-pressed="false" data-offset="4">-4d</button><button aria-pressed="false" data-offset="5">-5d</button><button aria-pressed="false" data-offset="6">-6d</button><button aria-pressed="false" data-offset="7">-7d</button></div></div>
+<div class="vh"><h1>Box Scores</h1><button class="btn" data-action="loadBoxscores" title="Refresh"><span aria-hidden="true">↻</span> Refresh</button><button class="btn tgl" id="bxShort" data-action="toggleBxShort" aria-pressed="false">Shortened</button><button class="btn tgl" id="bxCfgBtn" data-action="toggleBxCfg" aria-pressed="false" title="Shortened columns" aria-label="Shortened columns" hidden>⚙</button><div class="seg" id="bxDates" role="group" aria-label="Box score date"><button class="on" aria-pressed="true" data-offset="0">Today</button><button aria-pressed="false" data-offset="1">-1d</button><button aria-pressed="false" data-offset="2">-2d</button><button aria-pressed="false" data-offset="3">-3d</button><button aria-pressed="false" data-offset="4">-4d</button><button aria-pressed="false" data-offset="5">-5d</button><button aria-pressed="false" data-offset="6">-6d</button><button aria-pressed="false" data-offset="7">-7d</button></div></div>
+<div id="bxCfg" class="bx-cfg" hidden></div>
 <div id="boxscoresContent"><div class="loading"><span class="spin"></span>Loading box scores...</div></div>
 </section>
 

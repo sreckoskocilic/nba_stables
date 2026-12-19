@@ -458,10 +458,11 @@ const _signed = (v) => (v > 0 ? `+${v}` : esc(v ?? "-"));
 const _shot = (made, p) => `${safeVal(made)} <span class="od">(${pct(p, 0)})</span>`;
 function _renderTeamPlayersShort(team, nameCh) {
   const players = team.players.filter((p) => p.minutes !== "0:00" && p.minutes !== "0" && p.minutes !== 0);
-  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p short"><colgroup><col style="width:calc(${nameCh}ch + 24px)"></colgroup><thead><tr><th>Player</th><th class="n">MIN</th><th class="n">PTS</th><th class="n">REB</th><th class="n">AST</th><th class="n">FG</th><th class="n">3 PT</th></tr></thead><tbody>${players
+  const cols = _BX_PLAYER_COLS.filter(([k]) => _bxCfg.player.includes(k));
+  return `<div class="pt"><div class="pt-cap">${esc(team.name)} - ${esc(team.score)}</div><div class="wrap"><table class="t dt-p short"><colgroup><col style="width:calc(${nameCh}ch + 24px)"></colgroup><thead><tr><th>Player</th>${cols.map(([, h]) => `<th class="n">${h}</th>`).join("")}</tr></thead><tbody>${players
     .map(
       (p) =>
-        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td><td class="n m2">${esc(p.minutes)}</td><td class="n">${statVal("points", p.points)}</td><td class="n">${statVal("rebounds", p.rebounds)}</td><td class="n">${statVal("assists", p.assists)}</td><td class="n">${esc(p.fg)}</td><td class="n">${esc(p.threePt)}</td></tr>`,
+        `<tr><td class="pl${p.starter ? " starter" : ""}" title="${escAttr(p.name)}">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}${_pLink(p.playerId, p.name)}</td>${cols.map(([, , f]) => `<td class="n">${f(p)}</td>`).join("")}</tr>`,
     )
     .join("")}</tbody></table></div></div>`;
 }
@@ -478,6 +479,13 @@ function _renderTeamPlayers(team) {
     )
     .join("")}</tbody></table></div>${out}</div>`;
 }
+function _bxDetHtml(d) {
+  const nameCh = Math.max(...d.teams.flatMap((t) => t.players.map((p) => String(p.name ?? "").length)));
+  return (
+    (_bxShort ? "" : _renderTopRow(d)) +
+    `<div class="bx-teams">${d.teams.map((t) => (_bxShort ? _renderTeamPlayersShort(t, nameCh) : _renderTeamPlayers(t))).join("")}</div>`
+  );
+}
 async function toggleGameDetails(gameId, card) {
   const det = card.querySelector(".bx-det");
   if (card.classList.contains("open")) {
@@ -489,10 +497,8 @@ async function toggleGameDetails(gameId, card) {
   try {
     const r = await _fetchWithAbort("gameDetails_" + gameId, `/api/games/${encodeURIComponent(gameId)}/players`),
       d = await r.json();
-    const nameCh = Math.max(...d.teams.flatMap((t) => t.players.map((p) => String(p.name ?? "").length)));
-    det.innerHTML =
-      (_bxShort ? "" : _renderTopRow(d)) +
-      `<div class="bx-teams">${d.teams.map((t) => (_bxShort ? _renderTeamPlayersShort(t, nameCh) : _renderTeamPlayers(t))).join("")}</div>`;
+    _bxDetails.set(gameId, d);
+    det.innerHTML = _bxDetHtml(d);
   } catch {
     det.innerHTML = '<p class="m det-msg">Error loading player stats</p>';
   }
@@ -1613,24 +1619,159 @@ function toggleHighDetails(idx, btn) {
   btn.setAttribute("aria-expanded", String(!row.hidden));
 }
 
+const _BX_TEAM_COLS = [
+  ["fg", "FG", (s) => esc(s.fg ?? "-")],
+  ["fgPct", "FG%", (s) => pct(s.fgPct, 0)],
+  ["threePt", "3 PT", (s) => esc(s.threePt ?? "-")],
+  ["threePtPct", "3P%", (s) => pct(s.threePtPct, 0)],
+  ["ft", "FT", (s) => esc(s.ft ?? "-")],
+  ["ftPct", "FT%", (s) => pct(s.ftPct, 0)],
+  ["rebounds", "REB", (s) => safeVal(s.rebounds)],
+  ["assists", "AST", (s) => safeVal(s.assists)],
+  ["steals", "STL", (s) => safeVal(s.steals)],
+  ["blocks", "BLK", (s) => safeVal(s.blocks)],
+  ["turnovers", "TO", (s) => safeVal(s.turnovers)],
+];
+const _BX_PLAYER_COLS = [
+  ["minutes", "MIN", (p) => esc(p.minutes)],
+  ["points", "PTS", (p) => statVal("points", p.points)],
+  ["rebounds", "REB", (p) => statVal("rebounds", p.rebounds)],
+  ["offRebounds", "OR", (p) => esc(p.offRebounds)],
+  ["assists", "AST", (p) => statVal("assists", p.assists)],
+  ["fg", "FG", (p) => esc(p.fg)],
+  ["fgPct", "FG%", (p) => pct(p.fgPct, 0)],
+  ["threePt", "3 PT", (p) => esc(p.threePt)],
+  ["ft", "FT", (p) => esc(p.ft)],
+  ["steals", "STL", (p) => statVal("steals", p.steals)],
+  ["blocks", "BLK", (p) => statVal("blocks", p.blocks)],
+  ["turnovers", "TO", (p) => esc(p.turnovers)],
+  ["fouls", "PF", (p) => esc(p.fouls)],
+  ["plusMinus", "+/-", (p) => _signed(p.plusMinus)],
+];
+const _BX_MAX = { team: 5, player: 7 };
+const _BX_DEFAULT = {
+  team: ["fgPct", "threePtPct", "rebounds", "assists", "turnovers"],
+  player: ["minutes", "points", "rebounds", "assists", "fg", "threePt"],
+};
+const _bxCfgSaved = safeParse(_lsGet("bxCfg"), {});
+const _bxCfg = {
+  team: Array.isArray(_bxCfgSaved.team) ? _bxCfgSaved.team.slice(0, _BX_MAX.team) : _BX_DEFAULT.team,
+  player: Array.isArray(_bxCfgSaved.player) ? _bxCfgSaved.player.slice(0, _BX_MAX.player) : _BX_DEFAULT.player,
+};
 let _bxShort = _lsGet("bxShort") === "1";
 const _bxShortBtn = document.getElementById("bxShort");
-_bxShortBtn.setAttribute("aria-pressed", String(_bxShort));
+const _bxCfgBtn = document.getElementById("bxCfgBtn");
+const _bxCfgEl = document.getElementById("bxCfg");
+function _renderBxCfg() {
+  const group = (kind, title, cols) => {
+    const full = _bxCfg[kind].length >= _BX_MAX[kind];
+    return `<fieldset><legend>${title} <span class="m">(max ${_BX_MAX[kind]})</span></legend>${cols
+      .map(([k, h]) => {
+        const on = _bxCfg[kind].includes(k);
+        return `<label><input type="checkbox" data-kind="${kind}" value="${k}"${on ? " checked" : ""}${!on && full ? " disabled" : ""}> ${h}</label>`;
+      })
+      .join("")}</fieldset>`;
+  };
+  _bxCfgEl.innerHTML = group("team", "Team", _BX_TEAM_COLS) + group("player", "Player", _BX_PLAYER_COLS);
+}
+function _syncBxShort() {
+  _bxShortBtn.setAttribute("aria-pressed", String(_bxShort));
+  _bxCfgBtn.hidden = !_bxShort;
+  if (!_bxShort) {
+    _bxCfgEl.hidden = true;
+    _bxCfgBtn.setAttribute("aria-pressed", "false");
+  }
+}
+_syncBxShort();
 function toggleBxShort() {
   _bxShort = !_bxShort;
   _lsSet("bxShort", _bxShort ? "1" : "0");
-  _bxShortBtn.setAttribute("aria-pressed", String(_bxShort));
-  loadBoxscores();
+  _syncBxShort();
+  _renderBoxscores();
 }
+function toggleBxCfg() {
+  _bxCfgEl.hidden = !_bxCfgEl.hidden;
+  _bxCfgBtn.setAttribute("aria-pressed", String(!_bxCfgEl.hidden));
+  if (!_bxCfgEl.hidden) _renderBxCfg();
+}
+_bxCfgEl.addEventListener("change", (e) => {
+  const kind = e.target.dataset.kind;
+  const all = kind === "team" ? _BX_TEAM_COLS : _BX_PLAYER_COLS;
+  const set = new Set(_bxCfg[kind]);
+  if (e.target.checked) set.add(e.target.value);
+  else set.delete(e.target.value);
+  _bxCfg[kind] = all.map(([k]) => k).filter((k) => set.has(k));
+  _lsSet("bxCfg", JSON.stringify(_bxCfg));
+  _renderBxCfg();
+  _renderBoxscores();
+});
 const _bxCols = (teamCh) =>
   `<colgroup><col style="width:calc(${teamCh + 1}ch + 10px)">` +
   '<col style="width:calc(5ch + 16px)">' +
   '<col style="width:calc(11ch + 16px)">'.repeat(3) +
   '<col style="width:calc(3ch + 16px)">'.repeat(5) +
   "</colgroup>";
+let _bxGames = [];
+const _bxDetails = new Map();
+function _renderBoxscores(fresh = false) {
+  const content = document.getElementById("boxscoresContent");
+  if (!fresh && !content.querySelector(".bx-list")) return;
+  const boxscores = _bxGames;
+  const openIds = [...content.querySelectorAll(".bxg.open")].map((c) => c.dataset.gameId);
+  const mobile = window.innerWidth <= 768;
+  const teamCh = Math.max(4, ...boxscores.flatMap((g) => (Array.isArray(g.teams) ? g.teams : []).map((t) => String(t.name ?? "").length)));
+  const bxCols = _bxCols(teamCh);
+  const teamCols = _BX_TEAM_COLS.filter(([k]) => _bxCfg.team.includes(k));
+  const tail = '<button class="bx-more" title="Player details" aria-label="Player details">▼</button><div class="bx-det"></div>';
+  content.innerHTML = `<div class="bx-list${_bxShort ? " short" : ""}">${boxscores
+    .map((game) => {
+      const teams = Array.isArray(game.teams) ? game.teams : [];
+      const leaders = `<div class="bx-ld">${teams
+        .map((team) => {
+          const leader = team.leader || {};
+          return `<span><span class="m">${esc(team.tricode || team.name)}</span> ${_pLink(leader.playerId, leader.name)} <b>${safeVal(leader.points)}/${safeVal(leader.rebounds)}/${safeVal(leader.assists)}</b></span>`;
+        })
+        .join("")}</div>`;
+      const open = `<article class="bxg" data-action="toggleGameDetails" data-game-id="${escAttr(game.gameId ?? "")}">`;
+      if (mobile) {
+        return `${open}${teams
+          .map((team) => {
+            const leader = team.leader || {};
+            const body = _bxShort
+              ? ""
+              : `<div class="bxm-s"><span>FG ${pct(team.stats?.fgPct, 0)}</span><span>3 PT ${pct(team.stats?.threePtPct, 0)}</span><span>FT ${pct(team.stats?.ftPct, 0)}</span><span>REB ${safeVal(team.stats?.rebounds)}</span><span>AST ${safeVal(team.stats?.assists)}</span><span>TO ${safeVal(team.stats?.turnovers)}</span></div><div class="bxm-l">${_pLink(leader.playerId, leader.name)} <span>${safeVal(leader.points)}/${safeVal(leader.rebounds)}/${safeVal(leader.assists)}</span></div>`;
+            return `<div class="bxm"><div class="bxm-h"><span class="tm">${esc(team.name)}</span><span class="sc">${safeVal(team.score)}</span></div>${body}</div>`;
+          })
+          .join("")}${tail}</article>`;
+      }
+      if (_bxShort) {
+        return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs short"><colgroup><col style="width:calc(${teamCh + 1}ch + 10px)"></colgroup><thead><tr><th>Team</th><th class="n">Score</th>${teamCols.map(([, h]) => `<th class="n">${h}</th>`).join("")}<th class="c bx-arr"><span>▼</span></th></tr></thead><tbody>${teams
+          .map((team) => {
+            const st = team.stats || {};
+            return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td>${teamCols.map(([, , f]) => `<td class="n">${f(st)}</td>`).join("")}<td class="bx-arr"></td></tr>`;
+          })
+          .join("")}</tbody></table></div></div>${tail}</article>`;
+      }
+      return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs">${bxCols}<thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th></tr></thead><tbody>${teams
+        .map((team) => {
+          const st = team.stats || {};
+          return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${_shot(st.fg, st.fgPct)}</td><td class="n">${_shot(st.threePt, st.threePtPct)}</td><td class="n">${_shot(st.ft, st.ftPct)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td></tr>`;
+        })
+        .join("")}</tbody></table></div></div>${leaders}${tail}</article>`;
+    })
+    .join("")}</div>`;
+  for (const id of openIds) {
+    const card = content.querySelector(`.bxg[data-game-id="${CSS.escape(id)}"]`);
+    const d = _bxDetails.get(id);
+    if (!card || !d) continue;
+    card.classList.add("open");
+    card.querySelector(".bx-det").innerHTML = _bxDetHtml(d);
+  }
+}
 async function loadBoxscores() {
   const content = document.getElementById("boxscoresContent");
   content.innerHTML = loadingHtml("Loading box scores...");
+  _bxDetails.clear();
   const league = currentLeague;
   try {
     const response = await _fetchWithAbort(
@@ -1653,47 +1794,8 @@ async function loadBoxscores() {
       content.innerHTML = emptyHtml("No Box Scores Available", `No completed games for ${esc(data.date)}`);
       return;
     }
-    const mobile = window.innerWidth <= 768;
-    const teamCh = Math.max(4, ...boxscores.flatMap((g) => (Array.isArray(g.teams) ? g.teams : []).map((t) => String(t.name ?? "").length)));
-    const bxCols = _bxCols(teamCh);
-    const tail = '<button class="bx-more" title="Player details" aria-label="Player details">▼</button><div class="bx-det"></div>';
-    content.innerHTML = `<div class="bx-list${_bxShort ? " short" : ""}">${boxscores
-      .map((game) => {
-        const teams = Array.isArray(game.teams) ? game.teams : [];
-        const leaders = `<div class="bx-ld">${teams
-          .map((team) => {
-            const leader = team.leader || {};
-            return `<span><span class="m">${esc(team.tricode || team.name)}</span> ${_pLink(leader.playerId, leader.name)} <b>${safeVal(leader.points)}/${safeVal(leader.rebounds)}/${safeVal(leader.assists)}</b></span>`;
-          })
-          .join("")}</div>`;
-        const open = `<article class="bxg" data-action="toggleGameDetails" data-game-id="${escAttr(game.gameId ?? "")}">`;
-        if (mobile) {
-          return `${open}${teams
-            .map((team) => {
-              const leader = team.leader || {};
-              const body = _bxShort
-                ? ""
-                : `<div class="bxm-s"><span>FG ${pct(team.stats?.fgPct, 0)}</span><span>3 PT ${pct(team.stats?.threePtPct, 0)}</span><span>FT ${pct(team.stats?.ftPct, 0)}</span><span>REB ${safeVal(team.stats?.rebounds)}</span><span>AST ${safeVal(team.stats?.assists)}</span><span>TO ${safeVal(team.stats?.turnovers)}</span></div><div class="bxm-l">${_pLink(leader.playerId, leader.name)} <span>${safeVal(leader.points)}/${safeVal(leader.rebounds)}/${safeVal(leader.assists)}</span></div>`;
-              return `<div class="bxm"><div class="bxm-h"><span class="tm">${esc(team.name)}</span><span class="sc">${safeVal(team.score)}</span></div>${body}</div>`;
-            })
-            .join("")}${tail}</article>`;
-        }
-        if (_bxShort) {
-          return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs short"><colgroup><col style="width:calc(${teamCh + 1}ch + 10px)"></colgroup><thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG%</th><th class="n">3P%</th><th class="n">REB</th><th class="n">AST</th><th class="n">TO</th><th class="c bx-arr"><span>▼</span></th></tr></thead><tbody>${teams
-            .map((team) => {
-              const st = team.stats || {};
-              return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${pct(st.fgPct, 0)}</td><td class="n">${pct(st.threePtPct, 0)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.turnovers)}</td><td class="bx-arr"></td></tr>`;
-            })
-            .join("")}</tbody></table></div></div>${tail}</article>`;
-        }
-        return `${open}<div class="bx-top"><div class="wrap grow"><table class="t bxs">${bxCols}<thead><tr><th>Team</th><th class="n">Score</th><th class="n">FG</th><th class="n">3 PT</th><th class="n">FT</th><th class="n">REB</th><th class="n">AST</th><th class="n">STL</th><th class="n">BLK</th><th class="n">TO</th></tr></thead><tbody>${teams
-          .map((team) => {
-            const st = team.stats || {};
-            return `<tr><td class="tm">${esc(team.name)}</td><td class="n sc">${safeVal(team.score)}</td><td class="n">${_shot(st.fg, st.fgPct)}</td><td class="n">${_shot(st.threePt, st.threePtPct)}</td><td class="n">${_shot(st.ft, st.ftPct)}</td><td class="n">${safeVal(st.rebounds)}</td><td class="n">${safeVal(st.assists)}</td><td class="n">${safeVal(st.steals)}</td><td class="n">${safeVal(st.blocks)}</td><td class="n">${safeVal(st.turnovers)}</td></tr>`;
-          })
-          .join("")}</tbody></table></div></div>${leaders}${tail}</article>`;
-      })
-      .join("")}</div>`;
+    _bxGames = boxscores;
+    _renderBoxscores(true);
   } catch (e) {
     content.innerHTML = emptyHtml("Error Loading Box Scores", esc(e.message));
   }
@@ -1703,6 +1805,7 @@ const _ACTIONS = {
   loadScoreboard: () => loadScoreboard(),
   loadBoxscores: () => loadBoxscores(),
   toggleBxShort: () => toggleBxShort(),
+  toggleBxCfg: () => toggleBxCfg(),
   loadLeaders: () => loadLeaders(),
   loadTrackedStats: () => loadTrackedStats(),
   loadStandings: () => loadStandings(true),
