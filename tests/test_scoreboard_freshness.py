@@ -73,13 +73,7 @@ class TestStalledScoreboardFeed:
         assert game["status"] == "Q4 0:50"
         assert game["homeTeam"]["score"] == 114
         assert game["awayTeam"]["score"] == 108
-        assert game["homeTeam"]["leader"] == {
-            "playerId": 2544,
-            "name": "Luka Doncic",
-            "points": 49,
-            "rebounds": 5,
-            "assists": 4,
-        }
+        assert game["homeTeam"]["leader"]["name"] == "LeBron James"
 
     def test_box_final_ends_game_still_running_on_scoreboard(self, client):
         final = box(status="Final", clock="PT00M00.00S", home=109, away=124)
@@ -92,7 +86,7 @@ class TestStalledScoreboardFeed:
         same = box(status="Q4 1:59", clock="PT01M59.00S", home=110, away=105)
         game, _ = scoreboard(client, stuck_game(), {"return_value": same})
         assert game["status"] == "Q4 1:59"
-        assert game["homeTeam"]["leader"]["name"] == "LeBron James"
+        assert game["homeTeam"]["score"] == 110
 
     def test_same_clock_higher_score_uses_box(self, client):
         free_throw = box(status="Q4 1:59", clock="PT01M59.00S", home=111, away=105)
@@ -120,13 +114,6 @@ class TestStalledScoreboardFeed:
         game, fetch = scoreboard(client, make_live_game(), {"return_value": box()})
         assert game["status"] == "Final"
         fetch.assert_not_called()
-
-    def test_box_without_players_keeps_scoreboard_leader(self, client):
-        data = box()
-        data["game"]["homeTeam"]["players"] = []
-        game, _ = scoreboard(client, stuck_game(), {"return_value": data})
-        assert game["status"] == "Q4 0:50"
-        assert game["homeTeam"]["leader"]["name"] == "LeBron James"
 
     def test_scheduled_past_tip_off_uses_started_box(self, client):
         due = make_live_game(

@@ -533,7 +533,7 @@ def get_games_leaders_list(days_offset: int = 1, league_id: str = "00") -> dict:
                     ]
                 )
     for g in _live_started_today(days_offset, league_id, sb):
-        g_dict.setdefault(g["gameId"], _live_leaders(g))
+        g_dict[g["gameId"]] = _live_leaders(g)
     return g_dict
 
 
@@ -577,21 +577,7 @@ def fetch_single_boxscore(
                 "assists": 0,
             }
             ld = leaders_by_team.get(team_id)
-            top = max(
-                (p for p in team.get("players", []) if p.get("status") == "ACTIVE"),
-                key=lambda p: p["statistics"]["points"],
-                default=None,
-            )
-            if top and top["statistics"]["points"] > 0:
-                ts = top["statistics"]
-                leader = {
-                    "playerId": top.get("personId"),
-                    "name": fix_encoding(top["name"]),
-                    "points": ts["points"],
-                    "rebounds": ts["reboundsTotal"],
-                    "assists": ts["assists"],
-                }
-            elif ld:
+            if ld:
                 leader = {
                     "playerId": ld[_CL_PERSON_ID],
                     "name": ld[_CL_PLAYER_NAME],

@@ -233,24 +233,8 @@ def _live_progress(game: dict) -> tuple:
     )
 
 
-def _box_leader(team: dict, current: dict) -> dict:
-    players = team.get("players")
-    if not players:
-        return current
-    top = max(players, key=lambda p: p["statistics"]["points"])
-    stats = top["statistics"]
-    return {
-        "personId": top.get("personId"),
-        "name": top["name"],
-        "points": stats["points"],
-        "rebounds": stats["reboundsTotal"],
-        "assists": stats["assists"],
-    }
-
-
 def _with_box_progress(game: dict, box: dict) -> dict:
     home, away = box["homeTeam"], box["awayTeam"]
-    leaders = game["gameLeaders"]
     return {
         **game,
         "gameStatus": box["gameStatus"],
@@ -259,10 +243,6 @@ def _with_box_progress(game: dict, box: dict) -> dict:
         "gameClock": box.get("gameClock"),
         "homeTeam": {**game["homeTeam"], "score": home["score"]},
         "awayTeam": {**game["awayTeam"], "score": away["score"]},
-        "gameLeaders": {
-            "homeLeaders": _box_leader(home, leaders["homeLeaders"]),
-            "awayLeaders": _box_leader(away, leaders["awayLeaders"]),
-        },
     }
 
 
