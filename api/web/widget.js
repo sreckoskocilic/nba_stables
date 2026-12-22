@@ -112,7 +112,6 @@ function addPlayer(item) {
     if (tracked.some(t => t.id === id)) return;
     tracked.push({ id, name: item.dataset.name });
     save(); render();
-    loadStats();
 }
 
 $search.addEventListener("input", () => {
