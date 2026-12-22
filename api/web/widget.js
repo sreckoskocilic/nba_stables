@@ -37,6 +37,7 @@ const STAT_COLS = [
 const TOGGLE_COLS = [["team", "Team"], ...STAT_COLS];
 const _hiddenCols = new Set(safeParse(localStorage.getItem("widget_hidden_cols"), []));
 const _visible = cols => cols.filter(([col]) => !_hiddenCols.has(col));
+let _sort = safeParse(localStorage.getItem("widget_sort"), null);
 const EMPTY_HTML = $content.innerHTML;
 
 function _rmCell(p) {
@@ -57,14 +58,51 @@ function _idleRow(p) {
     return `<tr class="idle">${_rmCell(p)}<td class="name">${esc(p.name)}</td>${note}</tr>`;
 }
 
+const _isText = col => col === "name" || col === "team";
+
+function _sortValue({ player, stats }, col) {
+    if (col === "name") return stats?.name ?? player.name;
+    if (!stats) return null;
+    if (col === "team") return stats.team;
+    const [main, seconds = 0] = String(stats[STAT_COLS.find(c => c[0] === col)[2]]).split("/")[0].split(":").map(Number);
+    return main + seconds / 60;
+}
+
+function _sortRows(rows) {
+    if (!_sort) return rows;
+    const { col, dir } = _sort;
+    return rows.sort((a, b) => {
+        const x = _sortValue(a, col), y = _sortValue(b, col);
+        if (x === null || y === null) return (x === null) - (y === null);
+        return dir * (_isText(col) ? x.localeCompare(y) : x - y);
+    });
+}
+
+function _setSort(sort) {
+    _sort = sort;
+    localStorage.setItem("widget_sort", JSON.stringify(_sort));
+}
+
+function _cycleSort(col) {
+    const first = _isText(col) ? 1 : -1;
+    if (_sort?.col !== col) _setSort({ col, dir: first });
+    else _setSort(_sort.dir === first ? { col, dir: -first } : null);
+}
+
+function _headerCell([col, label]) {
+    if (_sort?.col !== col) return `<th data-col="${col}">${label}</th>`;
+    const asc = _sort.dir === 1;
+    return `<th data-col="${col}" aria-sort="${asc ? "ascending" : "descending"}">${label} ${asc ? "&#9650;" : "&#9660;"}</th>`;
+}
+
 function render() {
     $loadBtn.disabled = tracked.length === 0;
     if (!tracked.length) { $content.innerHTML = EMPTY_HTML; return; }
-    const active = _stats.filter(s => tracked.some(t => t.id === s.id));
-    const idle = tracked.filter(t => !active.some(s => s.id === t.id));
+    const statsById = new Map(_stats.map(s => [s.id, s]));
+    const rows = _sortRows(tracked.map(t => ({ player: t, stats: statsById.get(t.id) })));
     $content.innerHTML = `<table>
-        <thead><tr><th class="rm-col"></th><th>Player</th>${_visible(TOGGLE_COLS).map(c => `<th>${c[1]}</th>`).join("")}</tr></thead>
-        <tbody>${active.map(_statsRow).join("")}${idle.map(_idleRow).join("")}</tbody></table>`;
+        <thead><tr><th class="rm-col"></th>${_headerCell(["name", "Player"])}${_visible(TOGGLE_COLS).map(_headerCell).join("")}</tr></thead>
+        <tbody>${rows.map(r => r.stats ? _statsRow(r.stats) : _idleRow(r.player)).join("")}</tbody></table>`;
 }
 
 function clearStatus() {
@@ -80,6 +118,8 @@ $content.addEventListener("click", e => {
         if (!tracked.length) { _loadSeq++; stopRefresh(); clearStatus(); }
         return;
     }
+    const th = e.target.closest("th[data-col]");
+    if (th) { _cycleSort(th.dataset.col); render(); return; }
     const td = e.target.closest("td[data-stat]");
     if (!td) return;
     _togglePin(td.dataset.pid, td.dataset.stat);
@@ -243,6 +283,7 @@ $colsBtn.addEventListener("click", () => {
 $colsPanel.addEventListener("change", e => {
     const col = e.target.dataset.col;
     if (e.target.checked) _hiddenCols.delete(col); else _hiddenCols.add(col);
+    if (_sort && _hiddenCols.has(_sort.col)) _setSort(null);
     localStorage.setItem("widget_hidden_cols", JSON.stringify([..._hiddenCols]));
     render();
 });
