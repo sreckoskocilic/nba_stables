@@ -38,6 +38,9 @@ const TOGGLE_COLS = [["team", "Team"], ...STAT_COLS];
 const _hiddenCols = new Set(safeParse(localStorage.getItem("widget_hidden_cols"), []));
 const _visible = cols => cols.filter(([col]) => !_hiddenCols.has(col));
 let _sort = safeParse(localStorage.getItem("widget_sort"), null);
+let _hideIdle = localStorage.getItem("widget_hide_idle") === "1";
+const $hideIdleBtn = document.getElementById("hideIdleBtn");
+const $removeAllBtn = document.getElementById("removeAllBtn");
 const EMPTY_HTML = $content.innerHTML;
 
 function _rmCell(p) {
@@ -96,10 +99,14 @@ function _headerCell([col, label]) {
 }
 
 function render() {
-    $loadBtn.disabled = tracked.length === 0;
-    if (!tracked.length) { $content.innerHTML = EMPTY_HTML; return; }
+    $loadBtn.disabled = $removeAllBtn.disabled = tracked.length === 0;
     const statsById = new Map(_stats.map(s => [s.id, s]));
-    const rows = _sortRows(tracked.map(t => ({ player: t, stats: statsById.get(t.id) })));
+    const isIdle = t => _checked.has(t.id) && !statsById.has(t.id);
+    $hideIdleBtn.textContent = _hideIdle ? `Show no stats (${tracked.filter(isIdle).length})` : "Hide no stats";
+    $hideIdleBtn.setAttribute("aria-pressed", String(_hideIdle));
+    if (!tracked.length) { $content.innerHTML = EMPTY_HTML; return; }
+    const shown = _hideIdle ? tracked.filter(t => !isIdle(t)) : tracked;
+    const rows = _sortRows(shown.map(t => ({ player: t, stats: statsById.get(t.id) })));
     $content.innerHTML = `<table>
         <thead><tr><th class="rm-col"></th>${_headerCell(["name", "Player"])}${_visible(TOGGLE_COLS).map(_headerCell).join("")}</tr></thead>
         <tbody>${rows.map(r => r.stats ? _statsRow(r.stats) : _idleRow(r.player)).join("")}</tbody></table>`;
@@ -110,12 +117,26 @@ function clearStatus() {
     $status.className = "status";
 }
 
+function setTracked(players) {
+    tracked = players;
+    save(); render();
+    if (!tracked.length) { _loadSeq++; stopRefresh(); clearStatus(); }
+}
+
+$hideIdleBtn.addEventListener("click", () => {
+    _hideIdle = !_hideIdle;
+    localStorage.setItem("widget_hide_idle", _hideIdle ? "1" : "0");
+    render();
+});
+
+$removeAllBtn.addEventListener("click", () => {
+    if (confirm(`Remove all ${tracked.length} ${_league.toUpperCase()} players?`)) setTracked([]);
+});
+
 $content.addEventListener("click", e => {
     const rm = e.target.closest(".rm");
     if (rm) {
-        tracked = tracked.filter(p => p.id !== parseInt(rm.dataset.id));
-        save(); render();
-        if (!tracked.length) { _loadSeq++; stopRefresh(); clearStatus(); }
+        setTracked(tracked.filter(p => p.id !== parseInt(rm.dataset.id)));
         return;
     }
     const th = e.target.closest("th[data-col]");
