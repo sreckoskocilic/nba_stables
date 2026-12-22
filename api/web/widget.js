@@ -34,6 +34,9 @@ const STAT_COLS = [
     ["ft", "FT", "ft"], ["reb", "REB", "rebounds"], ["ast", "AST", "assists"], ["blk", "BLK", "blocks"],
     ["stl", "STL", "steals"], ["pf", "PF", "fouls"],
 ];
+const TOGGLE_COLS = [["team", "Team"], ...STAT_COLS];
+const _hiddenCols = new Set(safeParse(localStorage.getItem("widget_hidden_cols"), []));
+const _visible = cols => cols.filter(([col]) => !_hiddenCols.has(col));
 const EMPTY_HTML = $content.innerHTML;
 
 function _rmCell(p) {
@@ -41,15 +44,17 @@ function _rmCell(p) {
 }
 
 function _statsRow(p) {
-    const cells = STAT_COLS.map(([stat, , field]) => {
+    const cells = _visible(STAT_COLS).map(([stat, , field]) => {
         const changed = _changed.has(p.id + "_" + stat) ? " stat-changed" : "";
         return `<td data-pid="${p.id}" data-stat="${stat}" class="${sc(field, p[field])}${_pinCls(p.id, stat)}${changed}">${p[field]}</td>`;
     }).join("");
-    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td><td>${esc(p.team)}</td>${cells}</tr>`;
+    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td>${_hiddenCols.has("team") ? "" : `<td>${esc(p.team)}</td>`}${cells}</tr>`;
 }
 
 function _idleRow(p) {
-    return `<tr class="idle">${_rmCell(p)}<td class="name">${esc(p.name)}</td><td colspan="${STAT_COLS.length + 1}">${_checked.has(p.id) ? "No live stats" : ""}</td></tr>`;
+    const span = _visible(TOGGLE_COLS).length;
+    const note = span ? `<td colspan="${span}">${_checked.has(p.id) ? "No live stats" : ""}</td>` : "";
+    return `<tr class="idle">${_rmCell(p)}<td class="name">${esc(p.name)}</td>${note}</tr>`;
 }
 
 function render() {
@@ -58,7 +63,7 @@ function render() {
     const active = _stats.filter(s => tracked.some(t => t.id === s.id));
     const idle = tracked.filter(t => !active.some(s => s.id === t.id));
     $content.innerHTML = `<table>
-        <thead><tr><th class="rm-col"></th><th>Player</th><th>Team</th>${STAT_COLS.map(c => `<th>${c[1]}</th>`).join("")}</tr></thead>
+        <thead><tr><th class="rm-col"></th><th>Player</th>${_visible(TOGGLE_COLS).map(c => `<th>${c[1]}</th>`).join("")}</tr></thead>
         <tbody>${active.map(_statsRow).join("")}${idle.map(_idleRow).join("")}</tbody></table>`;
 }
 
@@ -223,6 +228,24 @@ document.getElementById("leagueToggle").addEventListener("click", e => {
     closeResults();
     render();
     loadStats();
+});
+
+const $colsBtn = document.getElementById("colsBtn");
+const $colsPanel = document.getElementById("colsPanel");
+$colsPanel.innerHTML = TOGGLE_COLS.map(([col, label]) =>
+    `<label><input type="checkbox" data-col="${col}"${_hiddenCols.has(col) ? "" : " checked"}>${label}</label>`
+).join("");
+
+$colsBtn.addEventListener("click", () => {
+    $colsPanel.hidden = !$colsPanel.hidden;
+    $colsBtn.setAttribute("aria-expanded", String(!$colsPanel.hidden));
+});
+
+$colsPanel.addEventListener("change", e => {
+    const col = e.target.dataset.col;
+    if (e.target.checked) _hiddenCols.delete(col); else _hiddenCols.add(col);
+    localStorage.setItem("widget_hidden_cols", JSON.stringify([..._hiddenCols]));
+    render();
 });
 
 (function initLeagueToggle() {

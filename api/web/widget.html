@@ -200,6 +200,8 @@
         .empty-icon { font-size: 2rem; margin-bottom: 8px; }
         .empty-title { font-size: 0.92rem; color: #8aaccc; font-weight: 600; margin-bottom: 4px; }
         .auto-label {
+            display: flex;
+            justify-content: space-between;
             font-size: 0.7rem;
             color: #5a6a7a;
             padding: 6px 12px;
@@ -208,6 +210,21 @@
         }
         .auto-label label { cursor: pointer; }
         .auto-label input { margin-right: 4px; vertical-align: middle; }
+        .cols-btn {
+            background: none;
+            border: none;
+            color: #8aaccc;
+            font: inherit;
+            cursor: pointer;
+        }
+        .cols-btn:hover, .cols-btn[aria-expanded="true"] { color: #ff6b35; }
+        .cols-panel {
+            flex-wrap: wrap;
+            justify-content: flex-start;
+            gap: 6px 12px;
+            border-top: 1px solid #1e2e40;
+        }
+        .cols-panel[hidden] { display: none; }
     </style>
 </head>
 <body>
@@ -231,7 +248,9 @@
     </div>
     <div class="auto-label">
         <label><input type="checkbox" id="autoRefresh" checked> Auto-refresh 30s</label>
+        <button class="cols-btn" id="colsBtn" aria-expanded="false" aria-controls="colsPanel">Columns</button>
     </div>
+    <div class="auto-label cols-panel" id="colsPanel" hidden></div>
     <div class="table-wrap" id="content">
         <div class="empty">
             <div class="empty-icon">&#127942;</div>
