@@ -1,5 +1,5 @@
 nba_api==1.12.0
-fastapi==0.168.3
+fastapi==0.168.4
 uvicorn[standard]==0.58.0
 requests[socks]==2.34.2
 curl_cffi==0.17.1
