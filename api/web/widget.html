@@ -163,7 +163,7 @@
             font-size: 0.82rem;
         }
         th, td {
-            padding: 4px 6px;
+            padding: 4px;
             text-align: center;
             border: 1px solid #2a3a4a;
             white-space: nowrap;
@@ -182,9 +182,10 @@
         th[data-col] { cursor: pointer; user-select: none; }
         th[data-col]:hover, th[aria-sort] { color: #ff6b35; }
         td { color: #b4c0cc; }
-        td.name { text-align: left; }
+        td.name { text-align: left; padding-left: 6px; padding-right: 6px; }
         th.rm-col, td.rm-col { min-width: 26px; padding: 0; }
         th[data-col="name"] { width: 100%; }
+        th[data-col]:not([data-col="name"]) { min-width: 52px; }
         .rm {
             display: block;
             width: 100%;
@@ -246,6 +247,7 @@
             table { font-size: 0.75rem; }
             th { font-size: 0.66rem; }
             th, td { padding: 2px 4px; }
+            th[data-col]:not([data-col="name"]) { min-width: 38px; }
             th.rm-col, td.rm-col { min-width: 20px; }
             .rm { padding: 2px 0; }
         }
