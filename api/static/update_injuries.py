@@ -18,6 +18,18 @@ MAX_RETRIES = 3
 RETRY_DELAY = 5
 
 
+def _load_current_injuries():
+    try:
+        with open(CBS_INJURIES_FILE, encoding="utf-8") as f:
+            return json.load(f).get("injuries")
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+def _players_by_name(injuries):
+    return {p["name"]: p for team in injuries or [] for p in team["players"]}
+
+
 def scrape_cbs_injuries():
     url = "https://www.cbssports.com/nba/injuries/"
     headers = {
@@ -92,6 +104,11 @@ def scrape_cbs_injuries():
             "Parsed 0 teams with injuries — CBS HTML structure may have changed"
         )
 
+    previous_injuries = _load_current_injuries()
+    if injuries_by_team == previous_injuries:
+        logger.info("Nothing to update")
+        return
+
     now = datetime.now(UTC)
     result = {
         "injuries": injuries_by_team,
@@ -109,7 +126,14 @@ def scrape_cbs_injuries():
         os.unlink(tmp_path)
         raise
 
-    logger.info("Updated CBS injuries: %d teams", len(injuries_by_team))
+    old = _players_by_name(previous_injuries)
+    new = _players_by_name(injuries_by_team)
+    logger.info(
+        "Updated CBS injuries: %d new, %d recovered, %d changed",
+        len(new.keys() - old.keys()),
+        len(old.keys() - new.keys()),
+        sum(new[name] != old[name] for name in new.keys() & old.keys()),
+    )
 
 
 if __name__ == "__main__":
