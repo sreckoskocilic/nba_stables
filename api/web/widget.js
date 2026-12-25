@@ -95,10 +95,11 @@ const STAT_COLS = [
     ["ft", "FT", "ft"], ["reb", "REB", "rebounds"], ["ast", "AST", "assists"], ["blk", "BLK", "blocks"],
     ["stl", "STL", "steals"], ["pf", "PF", "fouls"],
 ];
-const TOGGLE_COLS = [["team", "Team"], ["game", "Game"], ...STAT_COLS];
+const TOGGLE_COLS = [["team", "Team"], ["score", "Result"], ["status", "Time"], ...STAT_COLS];
 const _hiddenCols = new Set(safeParse(localStorage.getItem("widget_hidden_cols"), []));
 const _visible = cols => cols.filter(([col]) => !_hiddenCols.has(col));
 let _sort = safeParse(localStorage.getItem("widget_sort"), null);
+if (_sort && ![["name"], ...TOGGLE_COLS].some(([col]) => col === _sort.col)) _sort = null;
 let _hideIdle = localStorage.getItem("widget_hide_idle") === "1";
 const $hideIdle = document.getElementById("hideIdle");
 const $hideIdleLabel = document.getElementById("hideIdleLabel");
@@ -116,7 +117,7 @@ function _statsRow(p) {
         const k = p.id + "_" + stat;
         return `<td data-pid="${p.id}" data-stat="${stat}" class="${sc(field, p[field])}${_pinCls(k, p[field])}${changed}">${p[field]}${_targetText(k, p[field])}</td>`;
     }).join("");
-    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td>${_hiddenCols.has("team") ? "" : `<td>${esc(p.team)}</td>`}${_hiddenCols.has("game") ? "" : `<td class="game">${esc(p.score)} <span class="game-status">${esc(p.status.replace("Halftime", "Half").replace("Final", "END"))}</span></td>`}${cells}</tr>`;
+    return `<tr>${_rmCell(p)}<td class="name${p.onCourt ? ' on-court" title="On court' : ""}"><strong>${esc(p.name)}</strong></td>${_hiddenCols.has("team") ? "" : `<td>${esc(p.team)}</td>`}${_hiddenCols.has("score") ? "" : `<td>${esc(p.score)}</td>`}${_hiddenCols.has("status") ? "" : `<td class="game-status">${esc(p.status.replace("Halftime", "Half").replace("Final", "END"))}</td>`}${cells}</tr>`;
 }
 
 function _idleRow(p) {
@@ -125,12 +126,11 @@ function _idleRow(p) {
     return `<tr class="idle">${_rmCell(p)}<td class="name">${esc(p.name)}</td>${note}</tr>`;
 }
 
-const _isText = col => ["name", "team", "game"].includes(col);
+const _isText = col => ["name", "team", "score", "status"].includes(col);
 
 function _sortValue({ player, stats }, col) {
     if (col === "name") return stats?.name ?? player.name;
     if (!stats) return null;
-    if (col === "game") return `${stats.score} ${stats.status}`;
     if (_isText(col)) return stats[col];
     return _num(stats[STAT_COLS.find(c => c[0] === col)[2]]);
 }
