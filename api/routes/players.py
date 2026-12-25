@@ -11,12 +11,14 @@ from nba_api.stats.endpoints import (
     playerprofilev2,
 )
 
+from constants import ET_SUFFIX, STATUS_SCHEDULED
 from helpers.common import CACHE_TTL, STATS_TIMEOUT, cache, executor
 from helpers.decorators import route_error_handler
 from helpers.logger import log_exceptions
 from helpers.stats import (
     _today_et,
     call_stats,
+    convert_et_to_cet,
     fix_encoding,
     fold_name,
     game_label,
@@ -97,6 +99,19 @@ async def search_players(
     return await asyncio.to_thread(_sync)
 
 
+def _tracker_game(game: dict) -> tuple[str, str]:
+    home, away = game["homeTeam"], game["awayTeam"]
+    status = live_status_text(game)
+    if ET_SUFFIX in status:
+        status = convert_et_to_cet(status)
+    middle = (
+        "@"
+        if game.get("gameStatus") == STATUS_SCHEDULED
+        else f"{away['score']}-{home['score']}"
+    )
+    return f"{away['teamTricode']} {middle} {home['teamTricode']}", status
+
+
 @router.get("/api/players/stats")
 @route_error_handler("Failed to fetch player stats")
 async def get_player_stats(
@@ -155,6 +170,7 @@ async def get_player_stats(
             if not bs:
                 continue
             live = bs["game"].get("gameStatus") == 2
+            matchup, status = _tracker_game(bs["game"])
             for team_key in ["homeTeam", "awayTeam"]:
                 team = bs["game"][team_key]
                 for player in team["players"]:
@@ -168,6 +184,8 @@ async def get_player_stats(
                                 "id": player["personId"],
                                 "name": fix_encoding(player["name"]),
                                 "team": team["teamTricode"],
+                                "game": matchup,
+                                "status": status,
                                 "minutes": parse_iso_minutes(stats["minutes"]),
                                 "points": stats["points"],
                                 "fg": f"{stats['fieldGoalsMade']}/{stats['fieldGoalsAttempted']}",

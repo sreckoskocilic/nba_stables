@@ -142,6 +142,30 @@ class TestPlayerStatsFields:
         ):
             assert key in p
 
+    def _tracked(self, client, box):
+        with (
+            patch(
+                "routes.players.get_cached_scoreboard", return_value=[make_live_game()]
+            ),
+            patch("routes.players.get_cached_live_boxscore", return_value=box),
+        ):
+            return client.get(f"/api/players/stats?ids={PLAYER_ID}").json()["players"][
+                0
+            ]
+
+    def test_live_game_score_and_clock(self, client):
+        box = make_live_boxscore(status="3rd Qtr")
+        box["game"].update(period=3, gameClock="PT04M12.00S")
+        p = self._tracked(client, box)
+        assert (p["game"], p["status"]) == ("BOS 105-110 LAL", "Q3 4:12")
+
+    def test_scheduled_game_shows_cet_start_without_score(self, client):
+        box = make_live_boxscore(status="7:30 pm ET")
+        box["game"]["gameStatus"] = 1
+        p = self._tracked(client, box)
+        assert p["game"] == "BOS @ LAL"
+        assert p["status"].endswith("CET")
+
     def test_on_court_only_while_live(self, client):
         def get(status, oncourt):
             box = make_live_boxscore(status=status)

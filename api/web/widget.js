@@ -11,13 +11,57 @@ let _stats = [];
 let _changed = new Set();
 let _checked = new Set();
 let _loadSeq = 0;
-const _pins = safeParse(localStorage.getItem("pinnedStats"), {});
-function _pinCls(pid, stat) { return _pins[pid + "_" + stat] ? " stat-pinned" : ""; }
-function _togglePin(pid, stat) {
-    const k = pid + "_" + stat;
-    if (_pins[k]) delete _pins[k]; else _pins[k] = 1;
-    localStorage.setItem("pinnedStats", JSON.stringify(_pins));
+let _pins = safeParse(localStorage.getItem("pinnedStats"), {});
+const _targets = safeParse(localStorage.getItem("widget_targets"), {});
+
+function _num(value) {
+    const [main, seconds = 0] = String(value).split("/")[0].split(":").map(Number);
+    return main + seconds / 60;
 }
+
+function _pinCls(k, value) {
+    if (!_pins[k]) return "";
+    return _targets[k] && _num(value) >= _targets[k] ? " stat-pinned stat-hit" : " stat-pinned";
+}
+
+function _targetText(k, value) {
+    if (!_pins[k] || !_targets[k]) return "";
+    return `<span class="target">${/[/:]/.test(value) ? ` (${_targets[k]})` : `/${_targets[k]}`}</span>`;
+}
+
+function _updatePins(change) {
+    _pins = safeParse(localStorage.getItem("pinnedStats"), {});
+    change();
+    localStorage.setItem("pinnedStats", JSON.stringify(_pins));
+    localStorage.setItem("widget_targets", JSON.stringify(_targets));
+}
+
+function _togglePin(k, label) {
+    if (_pins[k]) {
+        _updatePins(() => { delete _pins[k]; delete _targets[k]; });
+        return;
+    }
+    const input = prompt(`${label} target (leave empty to pin without one)`);
+    if (input === null) return;
+    const target = parseFloat(input.replace(",", "."));
+    _updatePins(() => {
+        _pins[k] = 1;
+        if (target > 0) _targets[k] = target; else delete _targets[k];
+    });
+}
+
+function _clearPins(match) {
+    _updatePins(() => [_pins, _targets].forEach(store =>
+        Object.keys(store).forEach(k => { if (match(parseInt(k))) delete store[k]; })
+    ));
+}
+
+function _notInOtherLeague() {
+    const other = _league === "nba" ? "wnba" : "nba";
+    const ids = new Set(safeParse(localStorage.getItem("widget_tracked_" + other), []).map(p => p.id));
+    return id => !ids.has(id);
+}
+
 function _leagueP() { return _league === "wnba" ? "&league=wnba" : ""; }
 
 const $search = document.getElementById("search");
@@ -34,12 +78,14 @@ const STAT_COLS = [
     ["ft", "FT", "ft"], ["reb", "REB", "rebounds"], ["ast", "AST", "assists"], ["blk", "BLK", "blocks"],
     ["stl", "STL", "steals"], ["pf", "PF", "fouls"],
 ];
-const TOGGLE_COLS = [["team", "Team"], ...STAT_COLS];
+const TOGGLE_COLS = [["team", "Team"], ["game", "Game"], ...STAT_COLS];
 const _hiddenCols = new Set(safeParse(localStorage.getItem("widget_hidden_cols"), []));
 const _visible = cols => cols.filter(([col]) => !_hiddenCols.has(col));
 let _sort = safeParse(localStorage.getItem("widget_sort"), null);
 let _hideIdle = localStorage.getItem("widget_hide_idle") === "1";
-const $hideIdleBtn = document.getElementById("hideIdleBtn");
+const $hideIdle = document.getElementById("hideIdle");
+const $hideIdleLabel = document.getElementById("hideIdleLabel");
+$hideIdle.checked = _hideIdle;
 const $removeAllBtn = document.getElementById("removeAllBtn");
 const EMPTY_HTML = $content.innerHTML;
 
@@ -50,9 +96,10 @@ function _rmCell(p) {
 function _statsRow(p) {
     const cells = _visible(STAT_COLS).map(([stat, , field]) => {
         const changed = _changed.has(p.id + "_" + stat) ? " stat-changed" : "";
-        return `<td data-pid="${p.id}" data-stat="${stat}" class="${sc(field, p[field])}${_pinCls(p.id, stat)}${changed}">${p[field]}</td>`;
+        const k = p.id + "_" + stat;
+        return `<td data-pid="${p.id}" data-stat="${stat}" class="${sc(field, p[field])}${_pinCls(k, p[field])}${changed}">${p[field]}${_targetText(k, p[field])}</td>`;
     }).join("");
-    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td>${_hiddenCols.has("team") ? "" : `<td>${esc(p.team)}</td>`}${cells}</tr>`;
+    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td>${_hiddenCols.has("team") ? "" : `<td>${esc(p.team)}</td>`}${_hiddenCols.has("game") ? "" : `<td>${esc(p.game)} <span class="game-status">${esc(p.status)}</span></td>`}${cells}</tr>`;
 }
 
 function _idleRow(p) {
@@ -61,14 +108,13 @@ function _idleRow(p) {
     return `<tr class="idle">${_rmCell(p)}<td class="name">${esc(p.name)}</td>${note}</tr>`;
 }
 
-const _isText = col => col === "name" || col === "team";
+const _isText = col => ["name", "team", "game"].includes(col);
 
 function _sortValue({ player, stats }, col) {
     if (col === "name") return stats?.name ?? player.name;
     if (!stats) return null;
-    if (col === "team") return stats.team;
-    const [main, seconds = 0] = String(stats[STAT_COLS.find(c => c[0] === col)[2]]).split("/")[0].split(":").map(Number);
-    return main + seconds / 60;
+    if (_isText(col)) return stats[col];
+    return _num(stats[STAT_COLS.find(c => c[0] === col)[2]]);
 }
 
 function _sortRows(rows) {
@@ -99,11 +145,11 @@ function _headerCell([col, label]) {
 }
 
 function render() {
-    $loadBtn.disabled = $removeAllBtn.disabled = tracked.length === 0;
+    $loadBtn.disabled = tracked.length === 0;
+    $removeAllBtn.disabled = !tracked.length && !Object.keys(_pins).map(k => parseInt(k)).some(_notInOtherLeague());
     const statsById = new Map(_stats.map(s => [s.id, s]));
     const isIdle = t => _checked.has(t.id) && !statsById.has(t.id);
-    $hideIdleBtn.textContent = _hideIdle ? `Show no stats (${tracked.filter(isIdle).length})` : "Hide no stats";
-    $hideIdleBtn.setAttribute("aria-pressed", String(_hideIdle));
+    $hideIdleLabel.textContent = `Hide no stats (${tracked.filter(isIdle).length})`;
     if (!tracked.length) { $content.innerHTML = EMPTY_HTML; return; }
     const shown = _hideIdle ? tracked.filter(t => !isIdle(t)) : tracked;
     const rows = _sortRows(shown.map(t => ({ player: t, stats: statsById.get(t.id) })));
@@ -123,28 +169,36 @@ function setTracked(players) {
     if (!tracked.length) { _loadSeq++; stopRefresh(); clearStatus(); }
 }
 
-$hideIdleBtn.addEventListener("click", () => {
-    _hideIdle = !_hideIdle;
+$hideIdle.addEventListener("change", () => {
+    _hideIdle = $hideIdle.checked;
     localStorage.setItem("widget_hide_idle", _hideIdle ? "1" : "0");
     render();
 });
 
 $removeAllBtn.addEventListener("click", () => {
-    if (confirm(`Remove all ${tracked.length} ${_league.toUpperCase()} players?`)) setTracked([]);
+    const question = tracked.length
+        ? `Remove all ${tracked.length} ${_league.toUpperCase()} players and their pins?`
+        : "Clear leftover pins?";
+    if (!confirm(question)) return;
+    _clearPins(_notInOtherLeague());
+    setTracked([]);
 });
 
 $content.addEventListener("click", e => {
     const rm = e.target.closest(".rm");
     if (rm) {
-        setTracked(tracked.filter(p => p.id !== parseInt(rm.dataset.id)));
+        const id = parseInt(rm.dataset.id);
+        _clearPins(pid => pid === id);
+        setTracked(tracked.filter(p => p.id !== id));
         return;
     }
     const th = e.target.closest("th[data-col]");
     if (th) { _cycleSort(th.dataset.col); render(); return; }
     const td = e.target.closest("td[data-stat]");
     if (!td) return;
-    _togglePin(td.dataset.pid, td.dataset.stat);
-    td.classList.toggle("stat-pinned");
+    const { pid, stat } = td.dataset;
+    _togglePin(pid + "_" + stat, STAT_COLS.find(c => c[0] === stat)[1]);
+    render();
 });
 
 let searchTimeout;
@@ -227,6 +281,7 @@ async function loadStats() {
     if (!tracked.length) return;
     const seq = ++_loadSeq;
     $status.textContent = "Loading...";
+    $status.title = "";
     $status.className = "status";
     try {
         const requested = tracked.map(p => p.id);
@@ -246,15 +301,15 @@ async function loadStats() {
         _prevVals = vals;
         render();
         if (_stats.length) {
-            const now = new Date().toLocaleTimeString("en-US", { hour:"2-digit", minute:"2-digit", second:"2-digit" });
-            $status.textContent = `Updated ${now}`;
+            const now = new Date().toLocaleTimeString("en-GB");
+            $status.textContent = now;
             $status.className = "status live";
         } else {
             $status.textContent = "No games";
         }
     } catch (e) {
         if (seq !== _loadSeq) return;
-        $status.textContent = `Error: ${e.message}`;
+        $status.textContent = $status.title = `Error: ${e.message}`;
     }
     scheduleRefresh();
 }
@@ -290,16 +345,10 @@ document.getElementById("leagueToggle").addEventListener("click", e => {
     loadStats();
 });
 
-const $colsBtn = document.getElementById("colsBtn");
 const $colsPanel = document.getElementById("colsPanel");
 $colsPanel.innerHTML = TOGGLE_COLS.map(([col, label]) =>
     `<label><input type="checkbox" data-col="${col}"${_hiddenCols.has(col) ? "" : " checked"}>${label}</label>`
 ).join("");
-
-$colsBtn.addEventListener("click", () => {
-    $colsPanel.hidden = !$colsPanel.hidden;
-    $colsBtn.setAttribute("aria-expanded", String(!$colsPanel.hidden));
-});
 
 $colsPanel.addEventListener("change", e => {
     const col = e.target.dataset.col;
