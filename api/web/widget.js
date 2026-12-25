@@ -104,6 +104,8 @@ let _hideIdle = localStorage.getItem("widget_hide_idle") === "1";
 const $hideIdle = document.getElementById("hideIdle");
 const $hideIdleLabel = document.getElementById("hideIdleLabel");
 $hideIdle.checked = _hideIdle;
+const $courtFirst = document.getElementById("courtFirst");
+$courtFirst.checked = localStorage.getItem("widget_court_first") === "1";
 const $removeAllBtn = document.getElementById("removeAllBtn");
 const EMPTY_HTML = $content.innerHTML;
 
@@ -171,6 +173,7 @@ function render() {
     if (!tracked.length) { $content.innerHTML = EMPTY_HTML; return; }
     const shown = _hideIdle ? tracked.filter(t => !isIdle(t)) : tracked;
     const rows = _sortRows(shown.map(t => ({ player: t, stats: statsById.get(t.id) })));
+    if ($courtFirst.checked) rows.sort((a, b) => Boolean(b.stats?.onCourt) - Boolean(a.stats?.onCourt));
     $content.innerHTML = `<table>
         <thead><tr><th class="rm-col"></th>${_headerCell(["name", "Player"])}${_visible(TOGGLE_COLS).map(_headerCell).join("")}</tr></thead>
         <tbody>${rows.map(r => r.stats ? _statsRow(r.stats) : _idleRow(r.player)).join("")}</tbody></table>`;
@@ -186,6 +189,11 @@ function setTracked(players) {
     save(); render();
     if (!tracked.length) { _loadSeq++; stopRefresh(); clearStatus(); }
 }
+
+$courtFirst.addEventListener("change", () => {
+    localStorage.setItem("widget_court_first", $courtFirst.checked ? "1" : "0");
+    render();
+});
 
 $hideIdle.addEventListener("change", () => {
     _hideIdle = $hideIdle.checked;
