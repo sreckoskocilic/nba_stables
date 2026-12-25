@@ -18,10 +18,26 @@
             color: #e0e8f0;
             font-size: 14px;
             overflow: hidden;
+        }
+        :root { color-scheme: dark; }
+        #app {
             height: 100vh;
             display: flex;
             flex-direction: column;
         }
+        #floatNote { padding: 20px; text-align: center; color: #8aaccc; }
+        #ask {
+            margin: auto;
+            padding: 10px;
+            background: #1a1a2e;
+            border: 1px solid #2a3a4a;
+            border-radius: 6px;
+            color: #e0e8f0;
+            font-size: 0.82rem;
+        }
+        #ask::backdrop { background: rgba(0, 0, 0, 0.5); }
+        #ask .search-input { margin-top: 8px; }
+        .ask-btns { display: flex; gap: 6px; margin-top: 8px; }
         .toolbar {
             display: flex;
             align-items: center;
@@ -236,6 +252,7 @@
     </style>
 </head>
 <body>
+    <div id="app">
     <div class="toolbar">
         <div class="league-toggle" id="leagueToggle">
             <button class="league-btn active" data-league="nba">NBA</button>
@@ -247,6 +264,7 @@
         </div>
         <span class="status" id="status"></span>
         <button class="icon-btn" id="loadBtn" title="Refresh now" aria-label="Refresh now" disabled>&#8635;</button>
+        <button class="icon-btn" id="floatBtn" title="Floating window" aria-label="Floating window" hidden>&#10697;</button>
         <div class="settings">
             <button class="icon-btn" aria-label="Settings">&#9881;&#xFE0E;</button>
             <div class="settings-panel">
@@ -264,6 +282,18 @@
             <p>Search and select players to see live stats</p>
         </div>
     </div>
+    <dialog id="ask">
+        <form method="dialog">
+            <p id="askText"></p>
+            <input class="search-input" id="askInput" inputmode="decimal" autocomplete="off" autofocus>
+            <div class="ask-btns">
+                <button class="bar-btn" value="ok">OK</button>
+                <button class="bar-btn" value="">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+    </div>
+    <p id="floatNote" hidden>Tracker is in the floating window. Keep this window open.</p>
     <script defer src="/web/widget.js"></script>
 </body>
 </html>

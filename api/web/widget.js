@@ -6,6 +6,8 @@ function safeParse(raw, fallback) { try { return raw ? JSON.parse(raw) : fallbac
 let _league = localStorage.getItem("widget_league") || "nba";
 let tracked = safeParse(localStorage.getItem("widget_tracked_" + _league), []);
 let refreshTimer = null;
+// a hidden main window throttles its timers, the floating one does not
+let _win = window;
 let _prevVals = {};
 let _stats = [];
 let _changed = new Set();
@@ -36,12 +38,26 @@ function _updatePins(change) {
     localStorage.setItem("widget_targets", JSON.stringify(_targets));
 }
 
-function _togglePin(k, label) {
+const $ask = document.getElementById("ask");
+const $askText = document.getElementById("askText");
+const $askInput = document.getElementById("askInput");
+
+function _ask(text, withInput) {
+    $askText.textContent = text;
+    $askInput.hidden = !withInput;
+    $askInput.value = "";
+    $ask.returnValue = "";
+    $ask.showModal();
+    return new Promise(resolve => $ask.addEventListener("close", () =>
+        resolve($ask.returnValue === "ok" ? $askInput.value : null), { once: true }));
+}
+
+async function _togglePin(k, label) {
     if (_pins[k]) {
         _updatePins(() => { delete _pins[k]; delete _targets[k]; });
         return;
     }
-    const input = prompt(`${label} target (leave empty to pin without one)`);
+    const input = await _ask(`${label} target (empty = just pin)`, true);
     if (input === null) return;
     const target = parseFloat(input.replace(",", "."));
     _updatePins(() => {
@@ -64,6 +80,7 @@ function _notInOtherLeague() {
 
 function _leagueP() { return _league === "wnba" ? "&league=wnba" : ""; }
 
+const $leagueToggle = document.getElementById("leagueToggle");
 const $search = document.getElementById("search");
 const $results = document.getElementById("results");
 const $content = document.getElementById("content");
@@ -176,16 +193,16 @@ $hideIdle.addEventListener("change", () => {
     render();
 });
 
-$removeAllBtn.addEventListener("click", () => {
+$removeAllBtn.addEventListener("click", async () => {
     const question = tracked.length
         ? `Remove all ${tracked.length} ${_league.toUpperCase()} players and their pins?`
         : "Clear leftover pins?";
-    if (!confirm(question)) return;
+    if (await _ask(question, false) === null) return;
     _clearPins(_notInOtherLeague());
     setTracked([]);
 });
 
-$content.addEventListener("click", e => {
+$content.addEventListener("click", async e => {
     const rm = e.target.closest(".rm");
     if (rm) {
         const id = parseInt(rm.dataset.id);
@@ -198,7 +215,7 @@ $content.addEventListener("click", e => {
     const td = e.target.closest("td[data-stat]");
     if (!td) return;
     const { pid, stat } = td.dataset;
-    _togglePin(pid + "_" + stat, STAT_COLS.find(c => c[0] === stat)[1]);
+    await _togglePin(pid + "_" + stat, STAT_COLS.find(c => c[0] === stat)[1]);
     render();
 });
 
@@ -272,9 +289,10 @@ $results.addEventListener("click", e => {
     $search.focus();
 });
 
-document.addEventListener("click", e => {
+function _closeResultsOutside(e) {
     if (!e.target.closest(".search-wrap")) closeResults();
-});
+}
+document.addEventListener("click", _closeResultsOutside);
 
 $loadBtn.addEventListener("click", () => loadStats());
 
@@ -318,22 +336,22 @@ async function loadStats() {
 function scheduleRefresh() {
     stopRefresh();
     if ($autoRefresh.checked && tracked.length) {
-        refreshTimer = setTimeout(() => loadStats(), 30000);
+        refreshTimer = _win.setTimeout(() => loadStats(), 30000);
     }
 }
-function stopRefresh() { clearTimeout(refreshTimer); refreshTimer = null; }
+function stopRefresh() { _win.clearTimeout(refreshTimer); refreshTimer = null; }
 
 $autoRefresh.addEventListener("change", () => {
     if ($autoRefresh.checked) scheduleRefresh();
     else stopRefresh();
 });
 
-document.getElementById("leagueToggle").addEventListener("click", e => {
+$leagueToggle.addEventListener("click", e => {
     const btn = e.target.closest(".league-btn");
     if (!btn || btn.dataset.league === _league) return;
     _league = btn.dataset.league;
     localStorage.setItem("widget_league", _league);
-    document.querySelectorAll(".league-btn").forEach(b => b.classList.toggle("active", b === btn));
+    $leagueToggle.querySelectorAll(".league-btn").forEach(b => b.classList.toggle("active", b === btn));
     stopRefresh();
     tracked = safeParse(localStorage.getItem("widget_tracked_" + _league), []);
     _loadSeq++;
@@ -359,8 +377,30 @@ $colsPanel.addEventListener("change", e => {
     render();
 });
 
+const $floatBtn = document.getElementById("floatBtn");
+const $app = document.getElementById("app");
+const $floatNote = document.getElementById("floatNote");
+$floatBtn.hidden = !("documentPictureInPicture" in window);
+
+function _moveTo(win) {
+    stopRefresh();
+    _win = win;
+    win.document.body.prepend($app);
+    $floatNote.hidden = win === window;
+    scheduleRefresh();
+}
+
+$floatBtn.addEventListener("click", async () => {
+    if (_win !== window) { _win.close(); return; }
+    const pip = await documentPictureInPicture.requestWindow({ width: 420, height: 200 });
+    pip.document.head.append(document.querySelector("style").cloneNode(true));
+    pip.document.addEventListener("click", _closeResultsOutside);
+    pip.addEventListener("pagehide", () => _moveTo(window), { once: true });
+    _moveTo(pip);
+});
+
 (function initLeagueToggle() {
-    document.querySelectorAll(".league-btn").forEach(b => b.classList.toggle("active", b.dataset.league === _league));
+    $leagueToggle.querySelectorAll(".league-btn").forEach(b => b.classList.toggle("active", b.dataset.league === _league));
 })();
 
 render();
