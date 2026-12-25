@@ -157,14 +157,14 @@ class TestPlayerStatsFields:
         box = make_live_boxscore(status="3rd Qtr")
         box["game"].update(period=3, gameClock="PT04M12.00S")
         p = self._tracked(client, box)
-        assert (p["game"], p["status"]) == ("BOS 105-110 LAL", "Q3 4:12")
+        assert (p["score"], p["status"]) == ("110-105", "Q3 4:12")
 
-    def test_scheduled_game_shows_cet_start_without_score(self, client):
-        box = make_live_boxscore(status="7:30 pm ET")
-        box["game"]["gameStatus"] = 1
+    @pytest.mark.parametrize("text", ["pregame", "12:00 pm ET"])
+    def test_scheduled_game_shows_cet_start_without_score(self, client, text):
+        box = make_live_boxscore(status=text)
+        box["game"].update(gameStatus=1, gameTimeUTC="2026-12-25T17:00:00Z")
         p = self._tracked(client, box)
-        assert p["game"] == "BOS @ LAL"
-        assert p["status"].endswith("CET")
+        assert (p["score"], p["status"]) == ("", "18:00")
 
     def test_on_court_only_while_live(self, client):
         def get(status, oncourt):

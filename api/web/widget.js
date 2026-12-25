@@ -99,7 +99,7 @@ function _statsRow(p) {
         const k = p.id + "_" + stat;
         return `<td data-pid="${p.id}" data-stat="${stat}" class="${sc(field, p[field])}${_pinCls(k, p[field])}${changed}">${p[field]}${_targetText(k, p[field])}</td>`;
     }).join("");
-    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td>${_hiddenCols.has("team") ? "" : `<td>${esc(p.team)}</td>`}${_hiddenCols.has("game") ? "" : `<td>${esc(p.game)} <span class="game-status">${esc(p.status)}</span></td>`}${cells}</tr>`;
+    return `<tr>${_rmCell(p)}<td class="name">${p.onCourt ? '<span class="oc" title="On court"></span>' : ""}<strong>${esc(p.name)}</strong></td>${_hiddenCols.has("team") ? "" : `<td>${esc(p.team)}</td>`}${_hiddenCols.has("game") ? "" : `<td class="game">${esc(p.score)} <span class="game-status">${esc(p.status.replace("Halftime", "Half").replace("Final", "END"))}</span></td>`}${cells}</tr>`;
 }
 
 function _idleRow(p) {
@@ -113,6 +113,7 @@ const _isText = col => ["name", "team", "game"].includes(col);
 function _sortValue({ player, stats }, col) {
     if (col === "name") return stats?.name ?? player.name;
     if (!stats) return null;
+    if (col === "game") return `${stats.score} ${stats.status}`;
     if (_isText(col)) return stats[col];
     return _num(stats[STAT_COLS.find(c => c[0] === col)[2]]);
 }

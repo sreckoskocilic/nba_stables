@@ -16,9 +16,9 @@ from helpers.common import CACHE_TTL, STATS_TIMEOUT, cache, executor
 from helpers.decorators import route_error_handler
 from helpers.logger import log_exceptions
 from helpers.stats import (
+    _TZ_CET,
     _today_et,
     call_stats,
-    convert_et_to_cet,
     fix_encoding,
     fold_name,
     game_label,
@@ -99,17 +99,12 @@ async def search_players(
     return await asyncio.to_thread(_sync)
 
 
-def _tracker_game(game: dict) -> tuple[str, str]:
-    home, away = game["homeTeam"], game["awayTeam"]
+def _tracker_status(game: dict) -> str:
     status = live_status_text(game)
-    if ET_SUFFIX in status:
-        status = convert_et_to_cet(status)
-    middle = (
-        "@"
-        if game.get("gameStatus") == STATUS_SCHEDULED
-        else f"{away['score']}-{home['score']}"
-    )
-    return f"{away['teamTricode']} {middle} {home['teamTricode']}", status
+    if status.lower() == "pregame" or ET_SUFFIX in status:
+        start = datetime.fromisoformat(game["gameTimeUTC"]).astimezone(_TZ_CET)
+        return start.strftime("%H:%M")
+    return status
 
 
 @router.get("/api/players/stats")
@@ -170,9 +165,15 @@ async def get_player_stats(
             if not bs:
                 continue
             live = bs["game"].get("gameStatus") == 2
-            matchup, status = _tracker_game(bs["game"])
-            for team_key in ["homeTeam", "awayTeam"]:
+            scheduled = bs["game"].get("gameStatus") == STATUS_SCHEDULED
+            status = _tracker_status(bs["game"])
+            for team_key, opponent_key in [
+                ("homeTeam", "awayTeam"),
+                ("awayTeam", "homeTeam"),
+            ]:
                 team = bs["game"][team_key]
+                opponent = bs["game"][opponent_key]
+                score = "" if scheduled else f"{team['score']}-{opponent['score']}"
                 for player in team["players"]:
                     if (
                         player["personId"] in players_ids
@@ -184,7 +185,7 @@ async def get_player_stats(
                                 "id": player["personId"],
                                 "name": fix_encoding(player["name"]),
                                 "team": team["teamTricode"],
-                                "game": matchup,
+                                "score": score,
                                 "status": status,
                                 "minutes": parse_iso_minutes(stats["minutes"]),
                                 "points": stats["points"],
