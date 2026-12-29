@@ -1,7 +1,7 @@
 nba_api==1.12.0
-fastapi==0.170.1
+fastapi==0.170.4
 uvicorn[standard]==0.58.0
 requests[socks]==2.34.2
-curl_cffi==0.17.1
+curl_cffi==0.18.0
 PyYAML==6.0.5
 tzdata==2026.6
